@@ -55,7 +55,7 @@ const DEFAULT_CATS = [
 ];
 const DEFAULT_EVCATS = ['Unterkunft', 'Essen & Trinken', 'Anreise & Transport', 'Eintritt & Tickets', 'Aktivitäten', 'Einkäufe', 'Weiteres'];
 const DEFAULT_SRC = ['Gehalt', 'Einkünfte aus Selbstständigkeit', 'Sonstige'], DEFAULT_PAY = ['Karte', 'Bar', 'PayPal', 'Überweisung'];
-const DEMO_WORDS = ['Wocheneinkauf', 'Supermarkt', 'Markt', 'Ticket', 'Taxi', 'Pizza', 'Mittagessen', 'Abend mit Freunden', 'Kino', 'Konzert', 'Geburtstag', 'Italien', 'Ferienwohnung', 'Zug', 'Restaurants', 'Museum', 'Ostsee', 'Hotel', 'Bahn', 'Bootstour', 'Wochenendtrip', 'Zugtickets', 'Abendessen'];
+const DEMO_WORDS = ['Wocheneinkauf', 'Supermarkt', 'Markt', 'Ticket', 'Taxi', 'Pizza', 'Mittagessen', 'Abend mit Freunden', 'Kino', 'Konzert', 'Geburtstag', 'Italien', 'Ferienwohnung', 'Zug', 'Restaurants', 'Museum', 'Ostsee', 'Hotel', 'Bahn', 'Bootstour', 'Wochenendtrip', 'Zugtickets', 'Abendessen', 'Umzug', 'Möbel', 'Transporter'];
 const evcatItems = () => DEFAULT_EVCATS.map((name, i) => ({ id: 'evc-' + i, t: 'evcat', name: T(name), color: i + 1, order: i }));
 function defaultItems() {
   const out = [];
@@ -77,7 +77,8 @@ async function syncLang() {
     const own = ['cat', 'sub', 'src', 'pay', 'evcat'].includes(i.t) && (/^(cat|sub|src|pay|evc)-[\d-]+$/.test(i.id) || i.pot || i.other), n = { ...i };
     if (own || i.demo && i.t === 'event') n.name = to(i.name);
     if (i.demo && i.note) n.note = to(i.note);
-    if (n.name !== i.name || n.note !== i.note) put.push(n);
+    if (i.demo && i.tags) n.tags = i.tags.map(to);
+    if (n.name !== i.name || n.note !== i.note || String(n.tags) !== String(i.tags)) put.push(n);
   }
   await DB.write({ put });
 }
@@ -121,7 +122,10 @@ function demoItems() {
     ['out', id(3, 'Privathaftpflicht'), 600, 2], ['out', id(5, 'ETF-Sparplan'), 25000, 2], ['out', id(5, 'Urlaubskasse'), 15000, 2],
     ['out', id(6, 'Handy'), 2000, 8], ['out', id(6, 'Fitnessstudio'), 3000, 1], ['out', id(6, 'Streaming'), 1300, 12],
     ['in', 'src-0', 260000, 1],
-  ].map(([type, ref, amount, day], i) => ({ id: 'demo-fix-' + i, t: 'fix', type, ref, amount, day, pay: type === 'out' ? 'pay-3' : null, from: start, auto: true, demo: true }));
+    ['out', id(0, 'Rundfunkbeitrag'), 5508, 15, { iv: 3, anchor: start }],
+    ['out', id(2, 'Kfz-Versicherung'), 54000, 4, { iv: 12, anchor: shiftMonth(thisMonth(), -10), spread: true, sf: start }],
+  ].map(([type, ref, amount, day, more], i) => ({ id: 'demo-fix-' + i, t: 'fix', type, ref, amount, day, pay: type === 'out' ? 'pay-3' : null, from: start, auto: true, demo: true, ...more }));
+  Object.assign(fixes[6], { term: addMonths(addDays(now, 12), 1), notice: 'm1', renew: 12 }); Object.assign(fixes[7], { term: addDays(now, 170), notice: 'm1', renew: 1 });
   out.push(...fixes);
   const vars = [
     [id(1, 'Lebensmittel'), 7, 2500, 5500, 'need', ['Wocheneinkauf', 'Supermarkt', 'Markt', '']],
@@ -135,13 +139,15 @@ function demoItems() {
   let n = 0;
   for (let m = start; m <= now.slice(0, 7); m = shiftMonth(m, 1)) {
     const add = o => { if (o.date <= now) out.push({ id: 'demo-tx-' + n++, t: 'tx', note: '', pay: 'pay-0', need: null, demo: true, ...o }); };
-    fixes.forEach(f => { add({ type: f.type, ref: f.ref, amount: f.amount, date: dayIn(m, f.day), pay: f.pay, fix: f.id, fixm: m, auto: true }); });
+    fixes.filter(f => fixDue(f, m)).forEach(f => { add({ type: f.type, ref: f.ref, amount: f.amount, date: dayIn(m, f.day), pay: f.pay, fix: f.id, fixm: m, auto: true }); });
     vars.forEach(([ref, cnt, lo, hi, need, notes]) => {
       const k = Math.floor(cnt) + (rnd() < cnt % 1 ? 1 : 0);
       for (let i = 0; i < k; i++) add({ type: 'out', ref, amount: Math.round((lo + rnd() * (hi - lo)) / 10) * 10, need, note: T(notes[Math.floor(rnd() * notes.length)]), pay: 'pay-' + Math.floor(rnd() * 3), date: dayIn(m, 1 + Math.floor(rnd() * 28)) });
     });
     if (rnd() < .4) add({ type: 'in', ref: 'src-1', amount: Math.round(rnd() * 60000) - 10000, pay: null, date: dayIn(m, 15) });
   }
+  const mv = shiftMonth(now.slice(0, 7), -4);
+  [[id(0, 'Einrichtung'), 24900, 6, 'Möbel'], [id(7, 'Verschiedenes'), 8900, 9, 'Transporter'], [id(0, 'Einrichtung'), 11900, 14, 'Möbel']].forEach(([ref, amount, d, note]) => out.push({ id: 'demo-tx-' + n++, t: 'tx', type: 'out', ref, amount, date: dayIn(mv, d), note: T(note), pay: 'pay-0', need: 'need', tags: [T('Umzug')], demo: true }));
   out.push({ id: 'pot', t: 'pot', start: 30000, demo: true });
   const rel = k => { const d = new Date(); d.setDate(d.getDate() + k); return isoDay(d); }, y = +now.slice(0, 4);
   const trip = (k, name, from, to, budget, closed, pays) => {
@@ -200,6 +206,7 @@ function potForecast(e) {
 }
 /* Ziele gelten ab ihrem Monat, bis ein späterer Monat eigene Ziele hat. */
 const goalFor = m => DB.all('goal').filter(g => g.month <= m).sort((a, b) => b.month.localeCompare(a.month))[0];
+const limitOf = (cat, m) => goalFor(m)?.cats[cat];
 function goalRows(m) {
   const g = goalFor(m); if (!g) return [];
   const s = stats(m), running = m >= thisMonth(), rows = [];
@@ -212,17 +219,72 @@ function goalRows(m) {
   DB.all('cat').sort((a, b) => a.order - b.order).forEach(c => {
     const goal = g.cats[c.id]; if (goal == null) return;
     const ist = s.cat[c.id] || 0;
-    rows.push({ name: c.name, goal, ist, diff: goal - ist, st: ist <= goal ? (running ? 'on' : 'ok') : ist <= goal * 1.1 ? 'near' : 'bad' });
+    rows.push({ cat: c, name: c.name, goal, ist, diff: goal - ist, st: ist <= goal ? (running ? 'on' : 'ok') : ist <= goal * 1.1 ? 'near' : 'bad' });
   });
   return rows;
 }
 /* Montag bis Sonntag der laufenden Woche */
 function thisWeek() { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); const a = isoDay(d); d.setDate(d.getDate() + 6); return [a, isoDay(d)]; }
-/* Monatliche Vorlagen, die in diesem Monat noch fehlen. Von Hand erfasste Buchungen derselben Unterkategorie zählen mit. */
-function openFixes(m) {
-  if (m > thisMonth()) return [];
+/* ---------- Verträge: Rhythmus, Kündigung, Rücklage ----------
+   iv = Abstand in Monaten (fehlt = jeden Monat), anchor = ein Monat, in dem gezahlt wird,
+   term = Vertragsende, notice = Kündigungsfrist, renew = Verlängerung in Monaten (0 = endet dann),
+   spread = Betrag auf die Monate verteilt einplanen, sf = ab diesem Monat. */
+const IVS = [1, 2, 3, 6, 12], NOTICE = ['w2', 'w4', 'w6', 'm1', 'm2', 'm3', 'm6'];
+const monthsTo = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + +b.slice(5, 7) - +a.slice(5, 7);
+const addMonths = (d, n) => dayIn(shiftMonth(d.slice(0, 7), n), +d.slice(8));
+const addDays = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return isoDay(x); };
+const ended = (f, d) => !!f.term && !f.renew && d > f.term;
+const fixDue = (f, m) => m >= f.from && monthsTo(f.anchor || f.from, m) % (f.iv || 1) === 0 && !ended(f, dayIn(m, f.day));
+const beforeEnd = (d, n) => !n ? d : n[0] === 'w' ? addDays(d, -7 * n.slice(1)) : addMonths(d, -n.slice(1));
+/* Nächstes Vertragsende und letzter Tag für die Kündigung; rolling = nach der Laufzeit monatlich kündbar */
+function termOf(f) {
+  if (!f.term) return null;
+  let end = f.term, n = 0; if (f.renew) while (beforeEnd(end, f.notice) < today() && n < 1200) end = addMonths(f.term, f.renew * ++n);
+  return { end, by: f.renew ? beforeEnd(end, f.notice) : null, rolling: f.renew === 1 && n > 0, over: ended(f, today()) };
+}
+const doneFix = (f, m) => DB.all('tx').some(x => x.fix === f.id && (x.fixm || x.date.slice(0, 7)) === m) || !!DB.get(`skip-${m}-${f.id}`);
+/* Nächste Zahlung ab heute, die noch nicht gebucht ist */
+function nextDue(f) {
+  const now = thisMonth(); let m = f.from > now ? f.from : now;
+  for (let i = 0; i < 26; i++, m = shiftMonth(m, 1)) if (fixDue(f, m) && dayIn(m, f.day) >= today() && !doneFix(f, m)) return dayIn(m, f.day);
+  return null;
+}
+/* Monatlicher Anteil einer verteilten Zahlung. Kommt die erste Zahlung bald, verteilt sie sich auf die Monate bis dahin. */
+function shareOf(f, m) {
+  if (!f.spread || !(f.iv > 1) || m < f.sf) return 0;
+  let due = m; for (let i = 0; i <= 24 && !(due >= f.from && monthsTo(f.anchor || f.from, due) % f.iv === 0); i++) due = shiftMonth(due, 1);
+  if (ended(f, dayIn(due, f.day))) return 0;
+  const first = shiftMonth(due, 1 - f.iv), a = first > f.sf ? first : f.sf;
+  return Math.round(f.amount / (monthsTo(a, due) + 1));
+}
+const perMonth = f => f.amount / (f.iv || 1);
+const contracts = () => DB.all('fix').filter(f => !retired(DB.get(f.ref)));
+/* Rücklage im Monat m: later = für spätere Zahlungen, back = was für die jetzige Zahlung schon zurückliegt */
+function reserve(m) {
+  let later = 0, back = 0;
+  for (const f of contracts()) {
+    const share = f.type === 'out' && shareOf(f, m); if (!share) continue;
+    if (!fixDue(f, m)) { later += share; continue; }
+    if (DB.get(`skip-${m}-${f.id}`)) continue;
+    const paid = DB.all('tx').filter(x => x.fix === f.id && (x.fixm || x.date.slice(0, 7)) === m).reduce((a, x) => a + x.amount, 0);
+    back += (paid || f.amount) - share;
+  }
+  return { later, back };
+}
+/* Was im Monat m noch kommt, nach Datum. Der laufende Monat enthält auch erkannte Ausgaben mit festem Betrag. */
+function upcoming(m) {
+  const now = thisMonth(); if (m < now) return [];
+  const l = fixesFor(m).map(f => ({ id: f.id, type: f.type, ref: f.ref, what: f.what, note: f.note, amount: f.amount, date: dayIn(m, f.day) }));
+  if (m === now) learned(m).filter(f => f.amount != null).forEach(f => l.push({ id: f.id, type: 'out', ref: f.ref, amount: f.amount, date: dayIn(m, f.day), guess: true }));
+  return l.filter(x => x.date > today()).sort((a, b) => a.date.localeCompare(b.date));
+}
+/* Kündigungen, an die in den nächsten 30 Tagen zu denken ist */
+const toCancel = (days = 30) => contracts().map(f => ({ f, ...termOf(f) })).filter(x => x.by && !x.rolling && x.f.kept !== x.by && x.by <= addDays(today(), days)).sort((a, b) => a.by.localeCompare(b.by));
+/* Vorlagen, die im Monat noch fehlen. Von Hand erfasste Buchungen derselben Unterkategorie zählen mit. */
+const openFixes = m => m > thisMonth() ? [] : fixesFor(m);
+function fixesFor(m) {
   const now = DB.all('tx').filter(x => x.date.startsWith(m) && !x.ev), done = new Set(DB.all('tx').filter(x => x.fix && (x.fixm || x.date.slice(0, 7)) === m).map(x => x.fix)), hand = now.filter(x => !x.fix && x.amount > 0), same = (a, b) => (a || '').toLowerCase() === (b || '').toLowerCase();
-  const open = DB.all('fix').filter(f => f.from <= m && !done.has(f.id) && !retired(DB.get(f.ref)));
+  const open = DB.all('fix').filter(f => fixDue(f, m) && !done.has(f.id) && !retired(DB.get(f.ref)));
   for (const { ref, amount: a, what } of hand) {
     const i = open.map((f, i) => [f, i]).filter(([f]) => f.ref === ref && same(f.what, what) && (!f.auto || Math.abs(f.amount - a) <= Math.abs(f.amount) * .25)).sort((x, y) => Math.abs(x[0].amount - a) - Math.abs(y[0].amount - a))[0]?.[1];
     if (i != null) open.splice(i, 1);
@@ -243,18 +305,18 @@ const mute = ref => ({ id: 'mute-' + ref, t: 'skip', month: thisMonth() });
 /* Liest aus früheren Buchungen, welche Ausgaben im laufenden Monat m wieder anstehen.
    Nur Unterkategorien ohne Buchung in m und ohne eigene Vorlage. every = Abstand in Monaten,
    amount = null, wenn die Beträge schwanken oder mehrmals im Monat gebucht wird (dann gibt avg die übliche Monatssumme an). */
-function learned(m) {
+function learned(m, all) {
   if (m !== thisMonth()) return [];
   const by = {}, busy = new Set(DB.all('fix').map(f => f.ref));
   DB.all('tx').forEach(x => {
     if (x.type !== 'out' || x.ev) return;
-    const k = x.date.slice(0, 7); if (k === m) busy.add(x.ref);
+    const k = x.date.slice(0, 7); if (k === m && !all) busy.add(x.ref);
     if (k < m && x.amount > 0 && !(k <= DB.get('mute-' + x.ref)?.month)) ((by[x.ref] ||= {})[k] ||= []).push(x);
   });
   const out = [];
   for (const ref in by) {
     const sub = DB.get(ref), had = by[ref], id = 'auto-' + ref;
-    if (retired(sub) || busy.has(ref) || DB.get(`skip-${m}-${id}`)) continue;
+    if (retired(sub) || busy.has(ref) || !all && DB.get(`skip-${m}-${id}`)) continue;
     const at = n => !!had[shiftMonth(m, -n)], gap = (a, b) => { for (let i = a + 1; i < b; i++) if (at(i)) return false; return true; };
     let every = 0;
     if ([1, 2, 3, 4].filter(at).length >= 3 || sub.kind !== 'var' && at(1) && at(2)) every = 1;
@@ -274,8 +336,8 @@ function freeMoney() {
   const m = thisMonth(), s = stats(m), open = openAll(m).filter(f => f.amount != null), g = goalFor(m) || {}, sum = l => l.reduce((a, f) => a + f.amount, 0);
   const booked = s.in + sum(open.filter(f => f.type === 'in')), income = booked || g.income || 0; if (income <= 0) return null;
   const outs = open.filter(f => f.type === 'out'), due = sum(outs), put = s.save + sum(outs.filter(f => DB.get(f.ref)?.kind === 'save'));
-  const goal = Math.max(0, (g.save || 0) - put), [y, k] = m.split('-').map(Number), days = new Date(y, k, 0).getDate() - new Date().getDate() + 1;
-  return { income, guess: !booked, out: s.out, due, goal, days, free: income - s.out - due - goal };
+  const goal = Math.max(0, (g.save || 0) - put), [y, k] = m.split('-').map(Number), days = new Date(y, k, 0).getDate() - new Date().getDate() + 1, { later, back } = reserve(m);
+  return { income, guess: !booked, out: s.out, due, goal, days, later, back, free: income - s.out - due - goal - later + back };
 }
 /* Für faire Vergleiche: derselbe Abschnitt eines Zeitraums, bis zum heutigen Tag im Monat bzw. im Jahr */
 function upTo(p) {
@@ -286,6 +348,18 @@ function upTo(p) {
 function habit(ref) {
   const x = DB.all('tx').filter(x => x.type === 'out' && x.ref === ref && !x.ev && x.amount > 0).sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0))[0];
   return { pay: x?.pay && !DB.get(x.pay)?.arch ? x.pay : null, need: x?.need || null };
+}
+/* Schlagwörter stehen als Text an der Buchung; Reihenfolge: zuletzt benutzt zuerst */
+function allTags() {
+  const last = {}; DB.all('tx').forEach(x => x.tags?.forEach(t => { if (!(last[t] > x.date)) last[t] = x.date; }));
+  return Object.keys(last).sort((a, b) => last[b].localeCompare(last[a]) || a.localeCompare(b, LANG));
+}
+/* Von Hand erfasste Ausgaben, die sich in den letzten 90 Tagen wiederholen, mit dem zuletzt gezahlten Betrag */
+function quick() {
+  const from = addDays(today(), -90), by = {};
+  DB.all('tx').filter(x => x.type === 'out' && !x.fix && !x.ev && x.amount > 0 && x.date >= from && x.date <= today() && !retired(DB.get(x.ref)))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0)).forEach(x => { const o = by[x.ref + '|' + (x.note || '').toLowerCase()] ||= { n: 0 }; o.n++; o.x = x; });
+  return Object.values(by).filter(o => o.n > 1).sort((a, b) => b.n - a.n || b.x.date.localeCompare(a.x.date)).slice(0, 6).map(o => o.x);
 }
 /* "1.234,56", "-12,5" oder "12.50" → Cent; null bei ungültiger Eingabe. Welches Dezimalzeichen die Tastatur
    anbietet, bestimmt die Region des iPhones und nicht die Sprache der App, deshalb gelten Punkt und Komma. */
@@ -302,13 +376,13 @@ function checkBackup(j) {
   if (!j || j.app !== 'haushaltsbuch' || !Array.isArray(j.items)) return false;
   const byId = new Map(j.items.map(i => [i && i.id, i]));
   const str = v => typeof v === 'string', int = v => Number.isSafeInteger(v);
-  const day = v => /^\d{4}-\d\d-\d\d$/.test(v);
+  const day = v => /^\d{4}-\d\d-\d\d$/.test(v), mon = v => /^\d{4}-\d\d$/.test(v);
   const ref = i => byId.get(i.ref)?.t === (i.type === 'in' ? 'src' : 'sub') && ['in', 'out'].includes(i.type);
   const rules = {
     cat: i => str(i.name) && int(i.color) && int(i.order), src: i => str(i.name), pay: i => str(i.name),
     sub: i => str(i.name) && ['fix', 'var', 'save'].includes(i.kind) && byId.get(i.cat)?.t === 'cat',
-    tx: i => /^\d{4}-\d\d-\d\d$/.test(i.date) && int(i.amount) && ref(i),
-    fix: i => int(i.amount) && int(i.day) && /^\d{4}-\d\d$/.test(i.from) && ref(i),
+    tx: i => day(i.date) && int(i.amount) && ref(i) && (!i.tags || Array.isArray(i.tags) && i.tags.every(str)),
+    fix: i => int(i.amount) && int(i.day) && mon(i.from) && ref(i) && (i.iv == null || IVS.includes(i.iv)) && (!i.anchor || mon(i.anchor)) && (!i.sf || mon(i.sf)) && (!i.term || day(i.term)) && (!i.notice || NOTICE.includes(i.notice)) && (!i.renew || [1, 12].includes(i.renew)),
     goal: i => /^\d{4}-\d\d$/.test(i.month) && i.cats && typeof i.cats === 'object',
     evcat: i => str(i.name) && int(i.color), pot: i => int(i.start),
     event: i => str(i.name) && day(i.from) && day(i.to) && (i.budget == null || int(i.budget)) && (!i.closed || day(i.closed.date) && int(i.closed.covered)),

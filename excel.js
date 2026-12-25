@@ -82,15 +82,23 @@ function exportBook(p) {
   cat.push([], [b(T('Überschuss')), b(' '), b(' '), ...[...cs, s].map((x, i) => sum(x.left, `${colName(3 + i)}${rIn}-${colName(3 + i)}${rOut}`))]);
 
   const NEED = { need: T('Notwendig'), want: T('Gegönnt') }, pay = x => DB.get(x.pay)?.name || '';
-  const book = [[h(T('Datum')), h(T('Typ')), h(T('Kategorie')), h(T('Unterkategorie / Einnahme')), h(T('Art')), hr(T('Betrag')), h(T('Zahlungsart')), h(T('Notwendig / Gegönnt')), h(T('Notiz'))],
-    ...tx.map(x => { const r = DB.get(x.ref), out = x.type === 'out'; return [{ day: x.date }, out ? T('Ausgabe') : T('Einnahme'), out ? DB.get(r?.cat)?.name || '' : T('Einnahmen'), r?.name || T('Unbekannt'), out && r ? KIND[r.kind] : '', { eur: x.amount }, pay(x), NEED[x.need] || '', [x.what, x.note].filter(Boolean).join(', ')]; })];
+  const book = [[h(T('Datum')), h(T('Typ')), h(T('Kategorie')), h(T('Unterkategorie / Einnahme')), h(T('Art')), hr(T('Betrag')), h(T('Zahlungsart')), h(T('Notwendig / Gegönnt')), h(T('Notiz')), h(T('Schlagwörter'))],
+    ...tx.map(x => { const r = DB.get(x.ref), out = x.type === 'out'; return [{ day: x.date }, out ? T('Ausgabe') : T('Einnahme'), out ? DB.get(r?.cat)?.name || '' : T('Einnahmen'), r?.name || T('Unbekannt'), out && r ? KIND[r.kind] : '', { eur: x.amount }, pay(x), NEED[x.need] || '', [x.what, x.note].filter(Boolean).join(', '), (x.tags || []).join(', ')]; })];
   const sheets = [{ name: T('Übersicht'), rows: over, widths: [56, 16, 16, 16, 16] },
     { name: T('Kategorien'), rows: cat, widths: [24, 26, 12, ...cols.map(() => 13), 14], freeze: 1 },
-    { name: T('Buchungen'), rows: book, widths: [13, 12, 22, 26, 12, 14, 16, 22, 36], freeze: 1, filter: `A1:I${book.length}` }];
+    { name: T('Buchungen'), rows: book, widths: [13, 12, 22, 26, 12, 14, 16, 22, 36, 24], freeze: 1, filter: `A1:J${book.length}` }];
   if (ev.length) {
     const rows = [[h(T('Datum')), h(T('Event')), h(T('Kategorie')), hr(T('Betrag')), h(T('Zahlungsart')), h(T('Notiz'))], ...ev.map(x => [{ day: x.date }, DB.get(x.ev)?.name || '', DB.get(x.ref)?.name || '', { eur: x.amount }, pay(x), x.note])];
     const n = rows.length; rows.push([b(T('Summe')), b(' '), b(' '), sum(ev.reduce((a, x) => a + x.amount, 0), `SUM(D2:D${n})`)], [], [{ text: T('Diese Ausgaben laufen über die Urlaubskasse und sind in den anderen Blättern nicht enthalten.'), st: 'grey' }]);
     sheets.push({ name: T('Urlaub & Events'), rows, widths: [13, 26, 24, 14, 16, 36], freeze: 1 });
+  }
+  /* Verträge zeigen immer den heutigen Stand, unabhängig vom gewählten Zeitraum. */
+  const con = contracts().filter(f => f.type === 'out' && !ended(f, today())).sort((a, b) => perMonth(b) - perMonth(a));
+  if (con.length) {
+    const rows = [[h(T('Vertrag')), h(T('Kategorie')), h(T('Rhythmus')), hr(T('Betrag')), hr(T('Pro Monat')), hr(T('Pro Jahr')), h(T('Nächste Zahlung')), h(T('Kündbar bis'))],
+      ...con.map(f => { const n = nextDue(f), t = termOf(f); return [fixName(f), DB.get(DB.get(f.ref)?.cat)?.name || '', RHY[f.iv || 1], { eur: f.amount }, { eur: perMonth(f) }, { eur: perMonth(f) * 12 }, n ? { day: n } : '', t?.by ? { day: t.by } : '']; })];
+    const n = rows.length; rows.push([b(T('Summe')), b(' '), b(' '), b(' '), sum(con.reduce((a, f) => a + perMonth(f), 0), `SUM(E2:E${n})`), sum(con.reduce((a, f) => a + perMonth(f) * 12, 0), `SUM(F2:F${n})`)], [], [{ text: T('Stand: {0}', new Date().toLocaleDateString(LOC)), st: 'grey' }]);
+    sheets.push({ name: T('Verträge'), rows, widths: [28, 24, 16, 14, 14, 14, 18, 16], freeze: 1 });
   }
   return new File([workbook(sheets)], `Hamstify-${p || T('gesamt')}.xlsx`, { type: XLSX_TYPE });
 }
