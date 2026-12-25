@@ -51,12 +51,12 @@ const GLYPH = {
 /* Diese Symbole stehen zur Auswahl; eye, eyeoff, check und bell gehören nur zur Oberfläche. */
 const PICK = Object.keys(GLYPH).filter(k => !['eye', 'eyeoff', 'check', 'bell'].includes(k));
 const ICON_OF = Object.fromEntries([
-  ['cat', ['home', 'basket', 'car', 'shield', 'ticket', 'coins', 'doc', 'tag']],
+  ['cat', ['home', 'basket', 'car', 'shield', 'ticket', 'bank', 'doc', 'tag']],
   ['sub-0', ['home', 'bolt', 'tv', 'wifi', 'sofa']], ['sub-1', ['basket', 'bottle', 'scissors', 'plus']], ['sub-2', ['doc', 'shield', 'fuel', 'train', 'wrench']],
-  ['sub-3', ['shield', 'plus', 'tooth', 'shield']], ['sub-4', ['food', 'ticket', 'suitcase']], ['sub-5', ['chart', 'suitcase', 'bank', 'percent']],
+  ['sub-3', ['shield', 'plus', 'tooth', 'shield']], ['sub-4', ['food', 'ticket', 'suitcase']], ['sub-5', ['chart', 'suitcase', 'bank', 'percent', 'coins', 'shield', 'leaf']],
   ['sub-6', ['phone', 'gym', 'play', 'repeat']], ['sub-7', ['shirt', 'gift', 'tag']],
   ['src', ['wallet', 'briefcase', 'star']], ['evc', ['bed', 'food', 'train', 'ticket', 'compass', 'bag', 'tag']],
-].flatMap(([k, l]) => l.map((g, i) => [`${k}-${i}`, g])));
+].flatMap(([k, l]) => l.map((g, i) => [`${k}-${i}`, g])).concat([['cat-save', 'coins']]));
 const glyph = g => `<svg class="gl" viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPH[g] || GLYPH.tag}"/></svg>`;
 /* Eigene Wahl, sonst das mitgelieferte Symbol, sonst das der Kategorie */
 function iconOf(i) {
@@ -65,3 +65,10 @@ function iconOf(i) {
   return own || ICON_OF[i.id] || (i.pot ? 'suitcase' : i.t === 'sub' ? iconOf(DB.get(i.cat)) : i.t === 'src' ? 'wallet' : 'tag');
 }
 const tile = (g, color, cls = '') => `<span class="ic ${cls}" style="--k:${color}">${glyph(g)}</span>`;
+
+/* Flaggen der Sprachauswahl: echte Farben, 3:2, als SVG statt Emoji */
+const FLAG = {
+  de: '<path fill="#000" d="M0 0h60v14H0z"/><path fill="#d00" d="M0 13.33h60v14H0z"/><path fill="#ffce00" d="M0 26.67h60V40H0z"/>',
+  en: '<path fill="#012169" d="M0 0h60v40H0z"/><path stroke="#fff" stroke-width="8" d="M0 0l60 40M60 0L0 40"/><path stroke="#c8102e" stroke-width="2.8" d="M-1 1.4l30 20M31 18.6L61-1.4M61 38.6l-30-20M29 21.4l-30 20"/><path fill="#fff" d="M23.3 0h13.4v13.3H60v13.4H36.7V40H23.3V26.7H0V13.3h23.3z"/><path fill="#c8102e" d="M26 0h8v16h26v8H34v16h-8V24H0v-8h26z"/>'
+};
+const flag = k => `<svg class="flag" viewBox="0 0 60 40" aria-hidden="true">${FLAG[k]}</svg>`;

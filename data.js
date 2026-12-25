@@ -49,7 +49,7 @@ const DEFAULT_CATS = [
   ['Mobilität', [['Kfz-Steuer', 'fix'], ['Kfz-Versicherung', 'fix'], ['Tanken', 'var'], ['Bahn & Taxi', 'var'], ['Auto Sonstiges', 'var']]],
   ['Versicherungen', [['Privathaftpflicht', 'fix'], ['Krankenversicherung', 'fix'], ['Zahnzusatz', 'fix'], ['Weitere Versicherung', 'fix']]],
   ['Freizeit', [['Essen gehen', 'var'], ['Kino & Events', 'var'], ['Urlaub', 'var']]],
-  ['Finanzen & Sparen', [['ETF-Sparplan', 'save'], ['Urlaubskasse', 'save'], ['Kontogebühren', 'fix'], ['Kreditrate', 'fix']]],
+  ['Finanzen', [['Depot & ETF', 'save'], ['Urlaubskasse', 'save'], ['Kontogebühren', 'fix'], ['Kreditrate', 'fix'], ['Tagesgeld', 'save'], ['Notgroschen', 'save'], ['Altersvorsorge', 'save']]],
   ['Verträge & Abos', [['Handy', 'fix'], ['Fitnessstudio', 'fix'], ['Streaming', 'fix'], ['Weitere Abos', 'fix']]],
   ['Sonstiges', [['Kleidung & Shopping', 'var'], ['Geschenke', 'var'], ['Verschiedenes', 'var']]],
 ];
@@ -62,8 +62,9 @@ function defaultItems() {
   DEFAULT_CATS.forEach(([name, subs], i) => {
     const c = { id: 'cat-' + i, t: 'cat', name: T(name), color: i + 1, order: i };
     out.push(c);
-    subs.forEach(([n, kind], j) => out.push({ id: `sub-${i}-${j}`, t: 'sub', cat: c.id, name: T(n), kind, order: j, sug: true }));
+    subs.forEach(([n, kind], j) => out.push({ id: `sub-${i}-${j}`, t: 'sub', cat: kind === 'save' ? 'cat-save' : c.id, name: T(n), kind, order: j, sug: true }));
   });
+  out.push({ id: 'cat-save', t: 'cat', name: T('Sparen'), color: 0, order: 99, save: true });
   DEFAULT_SRC.forEach((name, i) => out.push({ id: 'src-' + i, t: 'src', name: T(name), order: i, ...(i === 2 ? { other: true } : {}) }));
   DEFAULT_PAY.forEach((name, i) => out.push({ id: 'pay-' + i, t: 'pay', name: T(name), order: i, misc: i > 1 }));
   return out;
@@ -71,10 +72,10 @@ function defaultItems() {
 /* Gleicht die mitgelieferten Namen an die gewählte Sprache an. Selbst vergebene Namen bleiben unverändert. */
 async function syncLang() {
   const from = DB.get('meta-lang')?.lang || 'de'; if (from === LANG && DB.get('meta-lang')) return;
-  const names = [...DEFAULT_CATS.flatMap(([c, l]) => [c, ...l.map(s => s[0])]), ...DEFAULT_EVCATS, ...DEFAULT_SRC, ...DEFAULT_PAY], back = new Map([...DEMO_WORDS, ...names].map(k => [trIn(from, k), k])), to = n => back.has(n) ? T(back.get(n)) : n;
+  const names = ['Sparen', ...DEFAULT_CATS.flatMap(([c, l]) => [c, ...l.map(s => s[0])]), ...DEFAULT_EVCATS, ...DEFAULT_SRC, ...DEFAULT_PAY], back = new Map([...DEMO_WORDS, ...names].map(k => [trIn(from, k), k])), to = n => back.has(n) ? T(back.get(n)) : n;
   const put = [{ id: 'meta-lang', t: 'meta', lang: LANG }];
   for (const i of DB.items.values()) {
-    const own = ['cat', 'sub', 'src', 'pay', 'evcat'].includes(i.t) && (/^(cat|sub|src|pay|evc)-[\d-]+$/.test(i.id) || i.pot || i.other), n = { ...i };
+    const own = ['cat', 'sub', 'src', 'pay', 'evcat'].includes(i.t) && (/^(cat|sub|src|pay|evc)-[\d-]+$/.test(i.id) || i.pot || i.other || i.save), n = { ...i };
     if (own || i.demo && i.t === 'event') n.name = to(i.name);
     if (i.demo && i.note) n.note = to(i.note);
     if (i.demo && i.tags) n.tags = i.tags.map(to);
@@ -87,6 +88,18 @@ const isDefault = s => /^sub-\d+-\d+$/.test(s.id);
 function unusedSubs(items) {
   const refs = new Set(items.filter(i => i.t === 'tx' || i.t === 'fix').map(i => i.ref));
   return items.filter(s => s.t === 'sub' && s.sug === undefined && isDefault(s) && !s.pot && !s.arch && s.name.toLowerCase() !== 'urlaubskasse' && !refs.has(s.id)).map(s => ({ ...s, sug: true }));
+}
+/* Bis v19 lag Sparen als Unterkategorie zwischen den Ausgaben. Ab v20 hat es einen eigenen Bereich, dorthin ziehen alle alten Einträge um. */
+function splitSave(items, tr) {
+  const subs = items.filter(i => i.t === 'sub'), save = subs.filter(s => s.kind === 'save'), old = k => ['de', 'en'].map(l => trIn(l, k));
+  const put = [{ id: 'cat-save', t: 'cat', name: tr('Sparen'), color: 0, order: 99, save: true }, ...save.map(s => ({ ...s, cat: 'cat-save', ...(s.id === 'sub-5-0' && old('ETF-Sparplan').includes(s.name) ? { name: tr('Depot & ETF') } : {}) }))];
+  DEFAULT_CATS[5][1].forEach(([n, kind], j) => { const id = 'sub-5-' + j; if (j > 3 && !items.some(i => i.id === id) && !save.some(s => s.name.toLowerCase() === tr(n).toLowerCase())) put.push({ id, t: 'sub', cat: 'cat-save', name: tr(n), kind, order: j, sug: true }); });
+  for (const c of items.filter(i => i.t === 'cat')) {
+    const mine = subs.filter(s => s.cat === c.id);
+    if (c.id === 'cat-5' && old('Finanzen & Sparen').includes(c.name)) put.push({ ...c, name: tr('Finanzen') });
+    else if (mine.length && mine.every(s => s.kind === 'save')) put.push({ ...c, arch: true });
+  }
+  return put;
 }
 /* Ergänzt, was ältere Datenstände noch nicht haben: Event-Kategorien und das Kennzeichen der Urlaubskasse. */
 function missingItems(items) {
@@ -103,12 +116,12 @@ function missingItems(items) {
   /* Nie benutzte Unterkategorien aus der Grundausstattung sind nur noch Vorschläge */
   put.push(...unusedSubs(items));
   of('fix').filter(f => !f.auto).forEach(f => put.push({ ...f, auto: true, from: f.from > thisMonth() ? f.from : thisMonth() }));
+  const from = of('meta').find(i => i.id === 'meta-lang')?.lang || (items.some(i => i.id === 'meta-start') ? 'de' : LANG), tr = k => trIn(from, k);
   if (!of('sub').some(s => s.pot)) {
-    const s = of('sub').find(s => s.kind === 'save' && s.name.toLowerCase() === 'urlaubskasse');
-    let cat = of('cat').find(c => !c.arch) || of('cat')[0];
-    if (!s && !cat) put.push(cat = { id: uid(), t: 'cat', name: T('Sparen'), color: 1, order: 0 });
-    put.push(s ? { ...s, pot: true, arch: false, sug: false } : { id: uid(), t: 'sub', cat: cat.id, name: T('Urlaubskasse'), kind: 'save', order: 99, pot: true });
+    const s = of('sub').find(s => s.kind === 'save' && ['urlaubskasse', tr('Urlaubskasse').toLowerCase()].includes(s.name.toLowerCase()));
+    put.push(s ? { ...s, pot: true, arch: false, sug: false } : { id: uid(), t: 'sub', cat: 'cat-save', name: tr('Urlaubskasse'), kind: 'save', order: 1, pot: true });
   }
+  if (!of('cat').some(c => c.save)) put.push(...splitSave([...new Map([...items, ...put].map(i => [i.id, i])).values()], tr));
   return put;
 }
 
@@ -119,7 +132,7 @@ function demoItems() {
   const out = [], now = today(), start = `${+now.slice(0, 4) - 1}-01`;
   const fixes = [
     ['out', id(0, 'Miete (warm)'), 68000, 1], ['out', id(0, 'Strom & Heizung'), 7500, 3], ['out', id(0, 'Internet'), 3000, 5],
-    ['out', id(3, 'Privathaftpflicht'), 600, 2], ['out', id(5, 'ETF-Sparplan'), 25000, 2], ['out', id(5, 'Urlaubskasse'), 15000, 2],
+    ['out', id(3, 'Privathaftpflicht'), 600, 2], ['out', id(5, 'Depot & ETF'), 25000, 2], ['out', id(5, 'Urlaubskasse'), 15000, 2],
     ['out', id(6, 'Handy'), 2000, 8], ['out', id(6, 'Fitnessstudio'), 3000, 1], ['out', id(6, 'Streaming'), 1300, 12],
     ['in', 'src-0', 260000, 1],
     ['out', id(0, 'Rundfunkbeitrag'), 5508, 15, { iv: 3, anchor: start }],
@@ -144,6 +157,7 @@ function demoItems() {
       const k = Math.floor(cnt) + (rnd() < cnt % 1 ? 1 : 0);
       for (let i = 0; i < k; i++) add({ type: 'out', ref, amount: Math.round((lo + rnd() * (hi - lo)) / 10) * 10, need, note: T(notes[Math.floor(rnd() * notes.length)]), pay: 'pay-' + Math.floor(rnd() * 3), date: dayIn(m, 1 + Math.floor(rnd() * 28)) });
     });
+    if (m.endsWith('-06') || m.endsWith('-11')) add({ type: 'out', ref: id(5, 'Tagesgeld'), amount: m.endsWith('-06') ? 60000 : 20000, pay: null, date: dayIn(m, 20) });
     if (rnd() < .4) add({ type: 'in', ref: 'src-1', amount: Math.round(rnd() * 60000) - 10000, pay: null, date: dayIn(m, 15) });
   }
   const mv = shiftMonth(now.slice(0, 7), -4);
@@ -157,28 +171,36 @@ function demoItems() {
   trip(1, 'Italien', `${y - 1}-07-12`, `${y - 1}-07-20`, 120000, true, [[0, 52000, `${y - 1}-07-12`, 'Ferienwohnung'], [2, 21000, `${y - 1}-07-12`, 'Zug'], [1, 23500, `${y - 1}-07-16`, 'Restaurants'], [3, 4800, `${y - 1}-07-17`, 'Museum']]);
   if (now > `${y}-06-14`) trip(2, 'Ostsee', `${y}-06-08`, `${y}-06-14`, 80000, true, [[0, 38000, `${y}-06-08`, 'Hotel'], [1, 17400, `${y}-06-11`, ''], [2, 6200, `${y}-06-08`, 'Bahn'], [4, 5500, `${y}-06-12`, 'Bootstour']]);
   trip(3, 'Wochenendtrip', rel(-1), rel(3), 40000, false, [[2, 5900, rel(-1), 'Zugtickets'], [1, 3240, rel(-1), 'Abendessen']]);
-  out.push({ id: 'goal-' + start, t: 'goal', month: start, income: 260000, save: 70000, cats: { 'cat-1': 35000, 'cat-4': 15000, 'cat-7': 10000 }, demo: true });
+  out.push({ id: 'goal-' + start, t: 'goal', month: start, income: 260000, save: 25000, cats: { 'cat-1': 35000, 'cat-4': 15000, 'cat-7': 10000 }, demo: true });
   return out;
 }
 
 /* Auswertung eines Zeitraums: 'JJJJ', 'JJJJ-MM', 'JJJJ-MM-TT' oder [von, bis] */
 function stats(p) {
-  const s = { in: 0, out: 0, fix: 0, var: 0, save: 0, want: 0, need: 0, cat: {}, sub: {}, src: {}, n: 0 };
+  const s = { in: 0, out: 0, fix: 0, var: 0, save: 0, pot: 0, want: 0, need: 0, cat: {}, sub: {}, src: {}, n: 0 };
   const hit = Array.isArray(p) ? d => d >= p[0] && d <= p[1] : d => d.startsWith(p);
   for (const x of DB.items.values()) {
     if (x.t !== 'tx' || !hit(x.date)) continue;
     s.n++;
     if (x.type === 'in') { s.in += x.amount; s.src[x.ref] = (s.src[x.ref] || 0) + x.amount; continue; }
     const sub = DB.get(x.ref); if (!sub) continue;
-    s.out += x.amount; s[sub.kind] += x.amount;
-    if (x.need) s[x.need] += x.amount;
+    /* Sparen ist keine Ausgabe. Die Urlaubskasse zählt getrennt, weil das Geld später ausgegeben wird. */
+    const put = sub.kind === 'save'; if (!put) s.out += x.amount;
+    s[sub.pot ? 'pot' : sub.kind] += x.amount;
+    if (x.need && !put) s[x.need] += x.amount;
     s.sub[x.ref] = (s.sub[x.ref] || 0) + x.amount;
     s.cat[sub.cat] = (s.cat[sub.cat] || 0) + x.amount;
   }
-  s.left = s.in - s.out;          // Überschuss
-  s.saved = s.left + s.save;      // Überschuss plus bewusst zurückgelegtes Geld
+  s.put = s.save + s.pot;
+  s.left = s.in - s.out - s.put;   // Überschuss
   return s;
 }
+const saveCat = () => DB.all('cat').find(c => c.save), isSave = ref => DB.get(ref)?.kind === 'save';
+const expCats = () => DB.all('cat').filter(c => !c.save);
+/* Buchungsart aus Sicht des Nutzers; gespeichert ist Sparen wie eine Ausgabe mit einer Spar-Unterkategorie */
+const typ = x => x.type === 'out' && isSave(x.ref) ? 'save' : x.type;
+/* Anteil des Gesparten an den Einnahmen in ganzen Prozent */
+const rate = s => s.in > 0 && s.save > 0 ? Math.round(s.save / s.in * 100) : null;
 /* ---------- Urlaubskasse und Events ----------
    Einzahlungen sind normale Buchungen auf die Unterkategorie mit pot:true.
    Event-Zahlungen (evtx) zählen nicht im Haushaltsbuch. Beim Abschluss geht die Summe aus der Kasse;
@@ -210,13 +232,13 @@ const limitOf = (cat, m) => goalFor(m)?.cats[cat];
 function goalRows(m) {
   const g = goalFor(m); if (!g) return [];
   const s = stats(m), running = m >= thisMonth(), rows = [];
-  const min = (name, goal, ist, open) => {
+  const min = (name, goal, ist) => {
     const d = ist - goal;
-    rows.push({ name, goal, ist, min: true, diff: d, st: open ? 'run' : d > 0 ? 'star' : d === 0 ? 'ok' : running ? 'run' : ist >= goal * .9 ? 'near' : 'bad' });
+    rows.push({ name, goal, ist, min: true, diff: d, st: d > 0 ? 'star' : d === 0 ? 'ok' : running ? 'run' : ist >= goal * .9 ? 'near' : 'bad' });
   };
   if (g.income) min(T('Einnahmen'), g.income, s.in);
-  if (g.save) min(T('Sparen'), g.save, s.saved, running); // steht erst am Monatsende fest
-  DB.all('cat').sort((a, b) => a.order - b.order).forEach(c => {
+  if (g.save) min(T('Sparen'), g.save, s.save);
+  expCats().sort((a, b) => a.order - b.order).forEach(c => {
     const goal = g.cats[c.id]; if (goal == null) return;
     const ist = s.cat[c.id] || 0;
     rows.push({ cat: c, name: c.name, goal, ist, diff: goal - ist, st: ist <= goal ? (running ? 'on' : 'ok') : ist <= goal * 1.1 ? 'near' : 'bad' });
@@ -335,9 +357,9 @@ const openAll = m => [...openFixes(m), ...learned(m)].sort((a, b) => (a.amount =
 function freeMoney() {
   const m = thisMonth(), s = stats(m), open = openAll(m).filter(f => f.amount != null), g = goalFor(m) || {}, sum = l => l.reduce((a, f) => a + f.amount, 0);
   const booked = s.in + sum(open.filter(f => f.type === 'in')), income = booked || g.income || 0; if (income <= 0) return null;
-  const outs = open.filter(f => f.type === 'out'), due = sum(outs), put = s.save + sum(outs.filter(f => DB.get(f.ref)?.kind === 'save'));
+  const outs = open.filter(f => f.type === 'out'), due = sum(outs), put = s.save + sum(outs.filter(f => isSave(f.ref) && !DB.get(f.ref).pot));
   const goal = Math.max(0, (g.save || 0) - put), [y, k] = m.split('-').map(Number), days = new Date(y, k, 0).getDate() - new Date().getDate() + 1, { later, back } = reserve(m);
-  return { income, guess: !booked, out: s.out, due, goal, days, later, back, free: income - s.out - due - goal - later + back };
+  return { income, guess: !booked, out: s.out, put: s.put, due, goal, days, later, back, free: income - s.out - s.put - due - goal - later + back };
 }
 /* Für faire Vergleiche: derselbe Abschnitt eines Zeitraums, bis zum heutigen Tag im Monat bzw. im Jahr */
 function upTo(p) {

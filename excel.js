@@ -62,12 +62,11 @@ function exportBook(p) {
   const s = stats(p);
 
   const over = [[{ text: 'Hamstify', st: 'title' }], [{ text: T('{0}, erstellt am {1}', exportName(p), new Date().toLocaleDateString(LOC)), st: 'grey' }], [],
-    [h(T('Zusammenfassung')), hr(T('Betrag'))], [T('Einnahmen'), { eur: s.in }], [T('Ausgaben'), { eur: s.out }], [b(T('Überschuss')), sum(s.left, 'B5-B6')],
-    [T('Zurückgelegt (in den Ausgaben enthalten)'), { eur: s.save }], [b(T('Insgesamt gespart')), sum(s.saved, 'B7+B8')]];
+    [h(T('Zusammenfassung')), hr(T('Betrag'))], [T('Einnahmen'), { eur: s.in }], [T('Ausgaben'), { eur: s.out }], [T('Gespart'), { eur: s.save }], [T('Für Urlaub zurückgelegt'), { eur: s.pot }], [b(T('Überschuss')), sum(s.left, 'B5-B6-B7-B8')]];
   if (months.length > 1) {
-    over.push([], [h(T('Monat')), ...[T('Einnahmen'), T('Ausgaben'), T('Überschuss'), T('Zurückgelegt')].map(hr)]); const from = over.length + 1;
-    months.forEach(m => { const x = stats(m), r = over.length + 1; over.push([mName(m), { eur: x.in }, { eur: x.out }, { eur: x.left, sum: `B${r}-C${r}` }, { eur: x.save }]); });
-    const to = over.length; over.push([b(T('Summe')), ...['in', 'out', 'left', 'save'].map((k, i) => sum(s[k], `SUM(${'BCDE'[i]}${from}:${'BCDE'[i]}${to})`))]);
+    over.push([], [h(T('Monat')), ...[T('Einnahmen'), T('Ausgaben'), T('Gespart'), T('Für Urlaub zurückgelegt'), T('Überschuss')].map(hr)]); const from = over.length + 1;
+    months.forEach(m => { const x = stats(m), r = over.length + 1; over.push([mName(m), { eur: x.in }, { eur: x.out }, { eur: x.save }, { eur: x.pot }, { eur: x.left, sum: `B${r}-C${r}-D${r}-E${r}` }]); });
+    const to = over.length; over.push([b(T('Summe')), ...['in', 'out', 'save', 'pot', 'left'].map((k, i) => sum(s[k], `SUM(${'BCDEF'[i]}${from}:${'BCDEF'[i]}${to})`))]);
   }
 
   const cols = p.length === 7 ? [] : months.length > 12 ? [...new Set(months.map(m => m.slice(0, 4)))] : months, cs = cols.map(stats), L = colName(3 + cols.length);
@@ -77,14 +76,17 @@ function exportBook(p) {
   let from = cat.length + 1;
   for (const id of Object.keys(s.src).sort((x, y) => byOrder(DB.get(x) || {}, DB.get(y) || {}))) cat.push(line(cat.length + 1, 'src', id, T('Einnahmen'), DB.get(id)?.name || T('Unbekannt'), ''));
   const rIn = total(T('Einnahmen gesamt'), 'in', from); cat.push([]); from = cat.length + 1;
-  for (const c of DB.all('cat').sort(byOrder)) for (const u of subsOf(c.id)) if (u.id in s.sub) cat.push(line(cat.length + 1, 'sub', u.id, c.name, u.name, KIND[u.kind]));
-  const rOut = total(T('Ausgaben gesamt'), 'out', from);
-  cat.push([], [b(T('Überschuss')), b(' '), b(' '), ...[...cs, s].map((x, i) => sum(x.left, `${colName(3 + i)}${rIn}-${colName(3 + i)}${rOut}`))]);
+  const subs = l => { for (const c of l) for (const u of subsOf(c.id)) if (u.id in s.sub) cat.push(line(cat.length + 1, 'sub', u.id, c.name, u.name, u.pot ? T('Urlaub') : KIND[u.kind])); };
+  subs(expCats().sort(byOrder));
+  const rOut = total(T('Ausgaben gesamt'), 'out', from); cat.push([]); from = cat.length + 1;
+  subs([saveCat()]);
+  const rPut = total(T('Gespart und zurückgelegt'), 'put', from);
+  cat.push([], [b(T('Überschuss')), b(' '), b(' '), ...[...cs, s].map((x, i) => sum(x.left, `${colName(3 + i)}${rIn}-${colName(3 + i)}${rOut}-${colName(3 + i)}${rPut}`))]);
 
   const NEED = { need: T('Notwendig'), want: T('Gegönnt') }, pay = x => DB.get(x.pay)?.name || '';
   const book = [[h(T('Datum')), h(T('Typ')), h(T('Kategorie')), h(T('Unterkategorie / Einnahme')), h(T('Art')), hr(T('Betrag')), h(T('Zahlungsart')), h(T('Notwendig / Gegönnt')), h(T('Notiz')), h(T('Schlagwörter'))],
-    ...tx.map(x => { const r = DB.get(x.ref), out = x.type === 'out'; return [{ day: x.date }, out ? T('Ausgabe') : T('Einnahme'), out ? DB.get(r?.cat)?.name || '' : T('Einnahmen'), r?.name || T('Unbekannt'), out && r ? KIND[r.kind] : '', { eur: x.amount }, pay(x), NEED[x.need] || '', [x.what, x.note].filter(Boolean).join(', '), (x.tags || []).join(', ')]; })];
-  const sheets = [{ name: T('Übersicht'), rows: over, widths: [56, 16, 16, 16, 16] },
+    ...tx.map(x => { const r = DB.get(x.ref), out = x.type === 'out'; return [{ day: x.date }, out ? isSave(x.ref) ? T('Sparen') : T('Ausgabe') : T('Einnahme'), out ? DB.get(r?.cat)?.name || '' : T('Einnahmen'), r?.name || T('Unbekannt'), out && r ? KIND[r.kind] : '', { eur: x.amount }, pay(x), !isSave(x.ref) && NEED[x.need] || '', [x.what, x.note].filter(Boolean).join(', '), (x.tags || []).join(', ')]; })];
+  const sheets = [{ name: T('Übersicht'), rows: over, widths: [36, 16, 16, 16, 26, 16] },
     { name: T('Kategorien'), rows: cat, widths: [24, 26, 12, ...cols.map(() => 13), 14], freeze: 1 },
     { name: T('Buchungen'), rows: book, widths: [13, 12, 22, 26, 12, 14, 16, 22, 36, 24], freeze: 1, filter: `A1:J${book.length}` }];
   if (ev.length) {
@@ -93,7 +95,7 @@ function exportBook(p) {
     sheets.push({ name: T('Urlaub & Events'), rows, widths: [13, 26, 24, 14, 16, 36], freeze: 1 });
   }
   /* Verträge zeigen immer den heutigen Stand, unabhängig vom gewählten Zeitraum. */
-  const con = contracts().filter(f => f.type === 'out' && !ended(f, today())).sort((a, b) => perMonth(b) - perMonth(a));
+  const con = contracts().filter(f => typ(f) === 'out' && !ended(f, today())).sort((a, b) => perMonth(b) - perMonth(a));
   if (con.length) {
     const rows = [[h(T('Vertrag')), h(T('Kategorie')), h(T('Rhythmus')), hr(T('Betrag')), hr(T('Pro Monat')), hr(T('Pro Jahr')), h(T('Nächste Zahlung')), h(T('Kündbar bis'))],
       ...con.map(f => { const n = nextDue(f), t = termOf(f); return [fixName(f), DB.get(DB.get(f.ref)?.cat)?.name || '', RHY[f.iv || 1], { eur: f.amount }, { eur: perMonth(f) }, { eur: perMonth(f) * 12 }, n ? { day: n } : '', t?.by ? { day: t.by } : '']; })];

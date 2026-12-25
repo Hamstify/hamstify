@@ -32,7 +32,7 @@ h2{font-size:17px;margin:0}
 .span span{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;color:var(--ink2);background:rgba(255,255,255,.07)}
 .span [aria-pressed=true] span{background:var(--accent);color:var(--on-accent)}
 .hero .pair{display:flex;gap:10px;margin-top:16px}
-.hero .pair div{flex:1;background:rgba(255,255,255,.07);border-radius:14px;padding:10px 12px;font-size:14px}
+.hero .pair>*{flex:1;background:rgba(255,255,255,.07);border-radius:14px;padding:10px 12px;font-size:14px}
 .hero .pair b{display:block;font-size:18px}
 .seg{display:flex;background:var(--soft);border-radius:12px;padding:3px;margin:12px 0}
 .seg button{flex:1;text-align:center;min-height:38px;border-radius:10px;font-size:14px;font-weight:600;color:var(--ink2)}
@@ -146,3 +146,8 @@ h2{font-size:17px;margin:0}
 .rev{position:relative;margin:0 -16px;text-align:center}.rev img{display:block;width:100%;height:min(82vw,360px);object-fit:cover;object-position:50% 8%;-webkit-mask-image:linear-gradient(#000 62%,transparent);mask-image:linear-gradient(#000 62%,transparent)}
 .revtop{margin-top:-34px;position:relative;padding:0 16px}.revtop h1{margin:2px 0 6px}.revtop .big{font-size:40px;font-weight:700;letter-spacing:-.03em;color:var(--accent);line-height:1.15}
 .rvs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}.rv{background:var(--card);border-radius:18px;padding:14px;min-width:0;overflow-wrap:break-word}.rv .ic{margin-bottom:10px}.rv b{font-size:20px;display:block;margin:2px 0;letter-spacing:-.01em}
+/* Sparen */
+.hero .pair.three{gap:8px}.hero .pair.three>*{padding:10px;min-width:0;font-size:13.5px}.hero .pair.three b{font-size:17px;letter-spacing:-.02em;white-space:nowrap}
+.pair button,.stat button{color:inherit;font-family:inherit;text-align:left}.stat button{font-size:13px;color:var(--ink2);min-width:0}.stat button b.good{color:var(--good)}.pair .lb,.stat .lb{flex-wrap:nowrap;gap:5px}.pair .lb{justify-content:space-between}@media(max-width:350px){.hero .pair.three{gap:6px}.hero .pair.three>*{padding:9px 7px;font-size:12px}.hero .pair.three b{font-size:15px}}.pair button b.good{color:var(--good)}
+.stat.four{grid-template-columns:1fr 1fr;margin-top:12px}
+.flag{width:27px;height:18px;flex:none;border-radius:4px;box-shadow:0 0 0 1px rgba(255,255,255,.22)}.btn .flag{display:inline-block;vertical-align:-3px;margin-right:10px}.sub .flag{display:inline-block;width:21px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:7px}
