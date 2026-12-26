@@ -147,6 +147,7 @@ const retag = (from, to) => DB.all('tx').filter(x => x.tags?.includes(from)).map
 
 /* ---------- Startseite ---------- */
 const HOME = {
+  target: [T('Sparziel mit Zeitraum'), m => tgHome(m)],
   open: [T('Noch einzutragen'), m => openCard(m)], chart: [T('Wohin dein Geld geht'), m => breakdown(m, true)], soon: [T('Kommt noch'), m => m === thisMonth() ? soonCard() : ''], pot: [T('Urlaubskasse'), m => potCard(m)],
   goals: [T('Ziele'), m => goalCard(m)], limits: [T('Deine Limits'), limitCard], treat: [T('Dein Sparpotenzial'), m => treatCard(m)],
 };
@@ -191,9 +192,11 @@ function vSave() {
   const parts = subsOf(saveCat().id).filter(x => !x.pot && Y.sub[x.id]).map(x => ({ x, val: Y.sub[x.id] })).sort((a, b) => b.val - a.val), top = Math.max(1, ...parts.map(p => p.val));
   const rates = contracts().filter(f => typ(f) === 'save' && f.ref !== pot?.id && !ended(f, today())).sort((a, b) => perMonth(b) - perMonth(a)), first = firstMonth().slice(0, 4);
   return `${backLink()}<h1>${T('Sparen')}</h1>
-    <section class="card hero"><div>${T('Gespart im {0}', mName(m))}</div><div class="big">${m0(s.save)}</div>${pct ? `<div class="sub">${T('{0} % deiner Einnahmen', pct)}</div>` : ''}${goal ? `<div class="bar" style="margin-top:14px"><i class="ok" style="width:${Math.min(100, Math.max(0, s.save / goal * 100))}%"></i></div><div class="sub">${s.save >= goal ? T('Sparziel von {0} erreicht', e0(goal)) : T('Noch {0} bis zum Sparziel von {1}', e0(goal - s.save), e0(goal))}</div>` : ''}
+    <section class="card hero"><div>${T('Gespart im {0}', mName(m))}</div><div class="big">${m0(s.save)}</div>${pct ? `<div class="sub">${T('{0} % deiner Einnahmen', pct)}</div>` : ''}${goal ? `<div class="bar" style="margin-top:14px"><i class="ok" style="width:${Math.min(100, Math.max(0, s.save / goal * 100))}%"></i></div><div class="sub">${s.save >= goal ? T('Monatsziel von {0} erreicht', e0(goal)) : T('Noch {0} bis zum Monatsziel von {1}', e0(goal - s.save), e0(goal))}</div>` : ''}
       <div class="pair three"><div>${cur}<b>${m0(stats(String(cur)).save)}</b></div><div>${cur - 1}<b>${m0(stats(String(cur - 1)).save)}</b></div><div>${T('Insgesamt')}<b>${m0(all.save)}</b></div></div></section>
+    ${tgs().map(tgCard).join('')}
     <div class="duo" style="margin:0 0 14px"><button class="btn" data-act="addsave">${T('Einmalig sparen')}</button><button class="btn alt" data-act="newrate">${T('Sparrate anlegen')}</button></div>
+    ${tgFold()}
     <section class="card"><div class="between"><button class="ib" data-act="saveyear" data-v="-1" aria-label="${T('Voriges Jahr')}" ${y <= first ? 'disabled' : ''}>‹</button><h2>${y}</h2><button class="ib" data-act="saveyear" data-v="1" aria-label="${T('Nächstes Jahr')}" ${y >= today().slice(0, 4) ? 'disabled' : ''}>›</button></div>
       <svg class="months" viewBox="0 0 336 140" role="group" aria-label="${T('Gespart je Monat')}"><path d="M0 ${H + 5}H336" stroke="var(--line)"/>${bars}</svg>
       <div class="between sub"><span>${T('Im Jahr {0}', `<b class="num">${m0(Y.save)}</b>`)}</span><span>${T('im Schnitt {0} pro Monat', `<b class="num">${m0(Y.save / n)}</b>`)}</span></div></section>

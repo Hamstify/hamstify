@@ -106,7 +106,7 @@ function txDays(list) {
 function heroCard(m) {
   const now = m === thisMonth(), s = stats(m), f = now ? freeMoney() : null, line = (l, v, sign = '−') => v ? `<div class="between sub"><span>${l}</span><span class="num">${sign} ${e0(v)}</span></div>` : '';
   const text = !f ? mName(m) : f.free < 0 ? T('So viel liegst du über deinem Plan.') : f.days > 1 ? T('Etwa {0} pro Tag, noch {1} Tage', e0(f.free / f.days), f.days) : T('Heute ist der letzte Tag des Monats.');
-  const calc = f && ui.freeOpen ? `<div class="calc"><div class="between sub"><span>${f.guess ? T('Einnahmen laut Ziel') : T('Einnahmen, auch noch erwartete')}</span><span class="num">${m0(f.income)}</span></div>${line(T('Schon ausgegeben'), f.out)}${line(T('Schon gespart und zurückgelegt'), f.put)}${line(T('Steht noch an'), f.due)}${line(T('Rücklage für spätere Zahlungen'), f.later)}${f.back > 0 ? line(T('Schon zurückgelegt'), f.back, '+') : ''}${line(T('Fehlt bis zum Sparziel'), f.goal)}<div class="between"><span>${T('Noch frei')}</span><b class="num">${m0(f.free)}</b></div></div>` : '';
+  const calc = f && ui.freeOpen ? `<div class="calc"><div class="between sub"><span>${f.guess ? T('Einnahmen laut Ziel') : T('Einnahmen, auch noch erwartete')}</span><span class="num">${m0(f.income)}</span></div>${line(T('Schon ausgegeben'), f.out)}${line(T('Schon gespart und zurückgelegt'), f.put)}${line(T('Steht noch an'), f.due)}${line(T('Rücklage für spätere Zahlungen'), f.later)}${f.back > 0 ? line(T('Schon zurückgelegt'), f.back, '+') : ''}${line(T('Fehlt bis zum Monatsziel'), f.goal)}<div class="between"><span>${T('Noch frei')}</span><b class="num">${m0(f.free)}</b></div></div>` : '';
   return `<section class="card hero"><button class="ham" data-act="pantry" aria-label="${T('Vorratskammer')}">${pose(mood(m, f))}</button><div class="top">${f ? T('Noch frei bis Monatsende') : now ? T('Bisheriger Überschuss') : T('Überschuss')}</div><div class="row"><div class="big">${m0(f ? f.free : s.left)}</div><button class="eye" data-act="hide" aria-label="${HIDE ? T('Beträge zeigen') : T('Beträge verbergen')}" aria-pressed="${HIDE}">${glyph(HIDE ? 'eyeoff' : 'eye')}</button></div><div class="sub hint">${text}</div>
     <div class="pair three"><div>${T('Einnahmen')}<b>${m0(s.in)}</b></div><div>${T('Ausgaben')}<b>${m0(s.out)}</b></div><button data-act="tab" data-v="save"><span class="lb">${T('Gespart')}<span class="chev">›</span></span><b class="${s.save > 0 ? 'good' : ''}">${m0(s.save)}</b></button></div>${potLine(s)}
     ${now ? `<div class="between foot"><span class="sub">${T('Heute {0} · diese Woche {1}', `<b class="num">${m0(stats(today()).out)}</b>`, `<b class="num">${m0(stats(thisWeek()).out)}</b>`)}</span>${f ? `<button class="link" data-act="freeinfo" aria-expanded="${!!ui.freeOpen}">${ui.freeOpen ? T('Weniger') : T('Rechnung')}</button>` : ''}</div>${calc}` : ''}</section>`;
@@ -439,7 +439,7 @@ function editName(i) {
 }
 const HUES = [T('Grau'), T('Türkis'), T('Gold'), T('Pink'), T('Grün'), T('Violett'), T('Rot'), T('Blau'), T('Orange')];
 function swatches(cur) { return `<div class="chips">${[1, 2, 3, 4, 5, 6, 7, 8, 0].map(c => `<button class="sw" data-act="ecol" data-v="${c}" aria-label="${HUES[c]}" aria-pressed="${c === cur}"><i style="background:var(--c${c})"></i></button>`).join('')}</div>`; }
-const used = i => i.t === 'cat' ? DB.all('sub').some(s => s.cat === i.id && !s.sug) || DB.all('goal').some(g => i.id in g.cats) : [...DB.items.values()].some(x => ['tx', 'fix', 'evtx'].includes(x.t) && (x.ref === i.id || x.pay === i.id));
+const used = i => i.t === 'cat' ? DB.all('sub').some(s => s.cat === i.id && !s.sug) || DB.all('goal').some(g => i.id in g.cats) : [...DB.items.values()].some(x => ['tx', 'fix', 'evtx', 'target'].includes(x.t) && (x.ref === i.id || x.pay === i.id));
 /* Auswahl für Wiederkehrendes; die Urlaubskasse wird eingestellt unter „Urlaub & Events“. */
 function fixRef() {
   const o = i => `<option value="${esc(i.id)}" ${i.id === edit.ref ? 'selected' : ''}>${esc(i.name)}</option>`, ok = i => i.id === edit.ref || !i.arch && !i.pot;
@@ -550,10 +550,10 @@ const begin = async extra => { const refs = new Set(extra.map(i => i.ref)), base
 
 /* ---------- Aktionen ---------- */
 const act = {
-  ...planAct,
+  ...planAct, ...goalAct,
   langs: langSheet, setlang: v => { if (v === LANG && CHOSEN) return closeSheet(); localStorage.setItem('lang', v); sessionStorage.setItem('nointro', '1'); location.reload(); },
   start: () => begin([]), startdemo: () => begin(demoItems()),
-  tab: v => { if (['trips', 'fix', 'save'].includes(v) && ['home', 'set', 'rep'].includes(ui.tab)) ui.from = ui.tab; if (v === 'save') openSave(); ui.tab = v; ui.tag = null; ui.drill = null; ui.allNotes = ui.catAll = false; render(true); },
+  tab: v => { if (['trips', 'fix', 'save'].includes(v) && ['home', 'set', 'rep'].includes(ui.tab)) ui.from = ui.tab; if (v === 'save') openSave(); ui.tab = v; ui.tg = null; ui.tag = null; ui.drill = null; ui.allNotes = ui.catAll = false; render(true); },
   month: v => { ui.month = shiftMonth(ui.month, +v); render(); },
   year: v => { ui.year = String(+ui.year + +v); ui.sel = null; render(); },
   selmonth: v => { ui.sel = ui.sel === +v ? null : +v; render(); },
@@ -647,6 +647,7 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (el) run(el);
 });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('.burst')) return burstBye();
   if (e.key === 'Escape') return $('#ask').hidden ? $('#sheet').hidden || closeSheet() : endAsk(false);
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('svg [data-act]')) { e.preventDefault(); run(e.target); }
 });

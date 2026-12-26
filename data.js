@@ -322,6 +322,8 @@ function dueAuto() {
   return out;
 }
 const retired = r => !r || !!r.arch || !!DB.get(r.cat)?.arch;
+/* Nach einem geschafften Sparziel wird nicht weiter ans Einzahlen erinnert. */
+const overGoal = ref => { const l = DB.all('target').filter(t => t.ref === ref); return l.length > 0 && l.every(t => t.done); };
 /* Wer eine Vorlage löscht, will sie nicht gleich wieder vorgeschlagen bekommen: Ältere Buchungen zählen dann nicht mehr als Muster. */
 const mute = ref => ({ id: 'mute-' + ref, t: 'skip', month: thisMonth() });
 /* Liest aus früheren Buchungen, welche Ausgaben im laufenden Monat m wieder anstehen.
@@ -338,7 +340,7 @@ function learned(m, all) {
   const out = [];
   for (const ref in by) {
     const sub = DB.get(ref), had = by[ref], id = 'auto-' + ref;
-    if (retired(sub) || busy.has(ref) || !all && DB.get(`skip-${m}-${id}`)) continue;
+    if (retired(sub) || overGoal(ref) || busy.has(ref) || !all && DB.get(`skip-${m}-${id}`)) continue;
     const at = n => !!had[shiftMonth(m, -n)], gap = (a, b) => { for (let i = a + 1; i < b; i++) if (at(i)) return false; return true; };
     let every = 0;
     if ([1, 2, 3, 4].filter(at).length >= 3 || sub.kind !== 'var' && at(1) && at(2)) every = 1;
@@ -353,7 +355,7 @@ function learned(m, all) {
 /* Alles für „Noch einzutragen“: feste Beträge nach Tag, danach die schwankenden nach Höhe */
 const openAll = m => [...openFixes(m), ...learned(m)].sort((a, b) => (a.amount == null) - (b.amount == null) || (a.amount == null ? b.avg - a.avg : a.day - b.day));
 /* „Noch frei“ im laufenden Monat: Einnahmen minus Ausgaben, minus alles mit festem Betrag, das noch ansteht,
-   minus das, was bis zum Sparziel noch fehlt. Einnahmen: gebucht plus noch erwartete Vorlagen, sonst das Einnahmenziel. */
+   minus das, was bis zum Monatsziel noch fehlt. Einnahmen: gebucht plus noch erwartete Vorlagen, sonst das Einnahmenziel. */
 function freeMoney() {
   const m = thisMonth(), s = stats(m), open = openAll(m).filter(f => f.amount != null), g = goalFor(m) || {}, sum = l => l.reduce((a, f) => a + f.amount, 0);
   const booked = s.in + sum(open.filter(f => f.type === 'in')), income = booked || g.income || 0; if (income <= 0) return null;
@@ -406,6 +408,7 @@ function checkBackup(j) {
     tx: i => day(i.date) && int(i.amount) && ref(i) && (!i.tags || Array.isArray(i.tags) && i.tags.every(str)),
     fix: i => int(i.amount) && int(i.day) && mon(i.from) && ref(i) && (i.iv == null || IVS.includes(i.iv)) && (!i.anchor || mon(i.anchor)) && (!i.sf || mon(i.sf)) && (!i.term || day(i.term)) && (!i.notice || NOTICE.includes(i.notice)) && (!i.renew || [1, 12].includes(i.renew)),
     goal: i => /^\d{4}-\d\d$/.test(i.month) && i.cats && typeof i.cats === 'object',
+    target: i => byId.get(i.ref)?.t === 'sub' && int(i.goal) && i.goal > 0 && int(i.months) && i.months > 0 && i.months <= 120 && day(i.from) && (i.start == null || int(i.start)) && (!i.done || day(i.done)),
     evcat: i => str(i.name) && int(i.color), pot: i => int(i.start),
     event: i => str(i.name) && day(i.from) && day(i.to) && (i.budget == null || int(i.budget)) && (!i.closed || day(i.closed.date) && int(i.closed.covered)),
     evtx: i => day(i.date) && int(i.amount) && byId.get(i.ev)?.t === 'event' && byId.get(i.ref)?.t === 'evcat',

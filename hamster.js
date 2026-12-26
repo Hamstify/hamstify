@@ -31,26 +31,27 @@ function wins() {
   if (before.length > 2 && p.best === m) add('best-' + m, 3, 'jubel', T('Dein bester Sparmonat!'), T('{0} gespart, so viel wie noch nie in einem Monat.', e0(p.by[m].save)));
   SUMS.filter(n => p.sum >= n).forEach((n, i) => add('s' + n, 4 + i / 10, 'vorrat', T('{0} im Vorrat!', e0(n)), T('So viel hast du insgesamt schon gespart.')));
   p.trips.forEach(e => add('e-' + e.id, 4, 'koffer', T('Komplett aus der Urlaubskasse'), T('„{0}“ ist bezahlt, ganz ohne Loch im Monat.', esc(e.name))));
-  if (p.goals.includes(m)) add('g-' + m, 5, 'jubel', T('Sparziel geschafft!'), T('{0} sind für diesen Monat sicher verstaut.', e0(p.by[m].save)));
+  if (p.goals.includes(m)) add('g-' + m, 5, 'jubel', T('Monatsziel geschafft!'), T('{0} sind für diesen Monat sicher verstaut.', e0(p.by[m].save)));
   return l;
 }
 let cheerT;
-function hamster({ img, title, text }) {
+function hamster({ img, title, text, feed }) {
   if (!cheer.on()) return;
   const box = $('#hm'); clearTimeout(cheerT);
-  box.innerHTML = `<div class="rain" aria-hidden="true">${[...Array(12)].map((_, i) => `<i style="left:${4 + i * 8}%;animation-delay:${(i * 7 % 12) * 70}ms"></i>`).join('')}</div><button class="hm" data-act="hmclose">${pose(img)}<span><b>${title}</b><span>${text}</span></span></button>`;
+  box.innerHTML = `${feed ? '' : `<div class="rain" aria-hidden="true">${[...Array(12)].map((_, i) => `<i style="left:${4 + i * 8}%;animation-delay:${(i * 7 % 12) * 70}ms"></i>`).join('')}</div>`}<button class="hm${feed ? ' feed' : ''}" data-act="hmclose">${pose(img)}${feed ? '<span class="bite" aria-hidden="true"><i></i><i></i><i></i></span>' : ''}<span><b>${title}</b><span>${text}</span></span></button>`;
   box.hidden = false; document.body.classList.add('cheer'); cheerT = setTimeout(hamsterBye, 5200);
 }
 function hamsterBye() { clearTimeout(cheerT); $('#hm').hidden = true; $('#hm').innerHTML = ''; document.body.classList.remove('cheer'); }
 /* Läuft nach jeder Änderung. Beim allerersten Mal gilt alles Bisherige als schon gefeiert. */
 async function celebrate() {
-  if (!DB.dirty || !DB.get('meta-start') || !$('#sheet').hidden || !$('#ask').hidden || !$('#intro').hidden) return;
+  if (!DB.dirty || !DB.get('meta-start') || !$('#sheet').hidden || !$('#ask').hidden || !$('#intro').hidden || $('.burst')) return;
   DB.dirty = false;
-  const all = wins(), old = DB.get('meta-wins'), fresh = old ? all.filter(w => !old.got.includes(w.key)) : [];
-  if (old && !fresh.length) return;
+  if (await tgCheck()) return; DB.dirty = false;
+  const fed = tgFed(), all = wins(), old = DB.get('meta-wins'), fresh = old ? all.filter(w => !old.got.includes(w.key)) : [];
+  if (old && !fresh.length) return fed && hamster(fed);
   const top = fresh.sort((a, b) => b.rank - a.rank)[0], show = top && (top.rank >= 3 || old.day !== today());
   await DB.write({ put: [{ id: 'meta-wins', t: 'meta', got: [...new Set([...(old?.got || []), ...all.map(w => w.key)])], day: show ? today() : old?.day || null }] });
-  DB.dirty = false; if (show) hamster(top);
+  DB.dirty = false; if (show || fed) hamster(show ? top : fed);
 }
 /* Vorratskammer: was schon geschafft ist, in Zahlen */
 function pantrySheet() {
@@ -58,8 +59,8 @@ function pantrySheet() {
   const box = (g, col, v, l) => `<div class="rv">${tile(g, col)}<b>${v}</b><div class="sub">${l}</div></div>`;
   sheet(T('Vorratskammer'), `<div class="pantry">${pose('vorrat')}<div class="sub">${T('Insgesamt gespart')}</div><div class="big">${m0(p.sum)}</div>${next ? `<div class="bar wide"><i class="ok" style="width:${Math.min(100, Math.max(0, (p.sum - prev) / (next - prev) * 100))}%"></i></div><div class="sub">${T('Noch {0} bis {1}', e0(next - p.sum), e0(next))}</div>` : ''}</div>
     ${got.length ? `<div class="coins">${got.map(n => `<span class="coin">${F0.format(n / 100)}</span>`).join('')}</div>` : ''}
-    <div class="rvs">${box('star', 'var(--c2)', p.goals.length, T('Mal das Sparziel geschafft'))}${box('leaf', 'var(--c1)', p.plus, T('Monate im Plus'))}${box('doc', 'var(--c7)', p.weeks, T('Wochen dabei'))}${p.best ? box('chart', 'var(--accent)', e0(p.by[p.best].save), T('Bester Sparmonat: {0}', mName(p.best))) : box('suitcase', 'var(--c5)', p.trips.length, T('Reisen aus der Kasse bezahlt'))}</div>
-    <label class="set"><span class="grow"><b>${T('Hamster-Momente')}</b><div class="sub">${T('Der Hamster freut sich kurz mit, wenn du etwas geschafft hast.')}</div></span>${tog('cheeron', cheer.on())}</label>`);
+    <div class="rvs">${box('star', 'var(--c2)', p.goals.length, T('Mal das Monatsziel geschafft'))}${box('leaf', 'var(--c1)', p.plus, T('Monate im Plus'))}${box('doc', 'var(--c7)', p.weeks, T('Wochen dabei'))}${p.best ? box('chart', 'var(--accent)', e0(p.by[p.best].save), T('Bester Sparmonat: {0}', mName(p.best))) : box('suitcase', 'var(--c5)', p.trips.length, T('Reisen aus der Kasse bezahlt'))}</div>
+    ${tgDone()}<label class="set"><span class="grow"><b>${T('Hamster-Momente')}</b><div class="sub">${T('Der Hamster freut sich kurz mit, wenn du etwas geschafft hast.')}</div></span>${tog('cheeron', cheer.on())}</label>`);
 }
 /* Der Hamster auf der Kopfkarte schaut je nach Lage anders, aber nie vorwurfsvoll. */
 function mood(m, f) { const s = stats(m), g = goalFor(m)?.save; return g && s.save >= g ? 'vorrat' : m < thisMonth() ? s.left > 0 ? 'jubel' : 'notiz' : f?.free < 0 ? 'notiz' : 'winkt'; }
