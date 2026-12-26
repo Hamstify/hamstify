@@ -27,7 +27,7 @@ const DB = {
         if (clear) DB.items.clear();
         del.forEach(id => DB.items.delete(id));
         put.forEach(i => DB.items.set(i.id, i));
-        ok();
+        DB.dirty = true; ok();
       };
     });
   },

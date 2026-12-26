@@ -16,7 +16,7 @@ const upRow = (x, lead) => `<button class="li" data-act="${x.guess ? 'fixopen' :
 function soonCard() {
   const end = addDays(today(), 30), l = [...upcoming(thisMonth()), ...upcoming(shiftMonth(thisMonth(), 1))].filter(x => !x.guess && x.date <= end); if (!l.length) return '';
   const out = l.reduce((a, x) => a + (typ(x) === 'out' ? x.amount : 0), 0);
-  return `<section class="card"><div class="between"><h2>${T('Kommt noch')}</h2><button class="link" data-act="tab" data-v="fix">${T('Verträge ›')}</button></div><div class="sub" style="margin-bottom:4px">${T('{0} Ausgaben in den nächsten 30 Tagen', m0(out))}</div>${l.slice(0, ui.soonAll ? 99 : 4).map(x => upRow(x, dateTile(x.date))).join('')}${l.length > 4 && !ui.soonAll ? `<button class="link" data-act="soonall">${T('{0} weitere anzeigen', l.length - 4)}</button>` : ''}</section>`;
+  return `<section class="card"><div class="between"><h2>${T('Kommt noch')}</h2><button class="link" data-act="tab" data-v="fix">${T('Verträge ›')}</button></div><div class="sub" style="margin-bottom:4px">${T('{0} Ausgaben in den nächsten 30 Tagen', m0(out))}</div>${l.slice(0, ui.soonAll ? 99 : 3).map(x => upRow(x, dateTile(x.date))).join('')}${l.length > 3 && !ui.soonAll ? `<button class="link" data-act="soonall">${T('{0} weitere anzeigen', l.length - 3)}</button>` : ''}</section>`;
 }
 /* Blass über den Buchungen, das Nächste steht direkt über „Heute“. */
 function upBlock() {
@@ -63,7 +63,8 @@ function vFix() {
     ${box(T('Sparen'), save)}${box(T('Einnahmen'), inn)}${over.length ? `<section class="card"><h2>${T('Beendet')}</h2>${over.map(fixRow).join('')}</section>` : ''}
     <button class="btn" data-act="newfix">${T('Vertrag oder Abo hinzufügen')}</button>`;
 }
-const cancelCards = days => toCancel(days).map(({ f, by }) => `<section class="card note"><div class="row">${tile('bell', 'var(--st-near)')}<span class="grow"><b>${T('{0}: kündbar bis {1}', esc(fixName(f)), dNear(by))}</b><div class="sub">${f.renew === 12 ? T('Sonst verlängert sich der Vertrag um ein Jahr.') : T('Danach verlängert er sich jeweils um einen Monat.')}</div></span></div><div class="duo"><button class="btn alt small" data-act="keepfix" data-v="${esc(f.id)}">${T('Behalten')}</button><button class="btn small" data-act="cancelfix" data-v="${esc(f.id)}">${T('Ist gekündigt')}</button></div></section>`).join('');
+const cancelCard = ({ f, by }) => `<section class="card note"><div class="row">${tile('bell', 'var(--st-near)')}<span class="grow"><b>${T('{0}: kündbar bis {1}', esc(fixName(f)), dNear(by))}</b><div class="sub">${f.renew === 12 ? T('Sonst verlängert sich der Vertrag um ein Jahr.') : T('Danach verlängert er sich jeweils um einen Monat.')}</div></span></div><div class="duo"><button class="btn alt small" data-act="keepfix" data-v="${esc(f.id)}">${T('Behalten')}</button><button class="btn small" data-act="cancelfix" data-v="${esc(f.id)}">${T('Ist gekündigt')}</button></div></section>`;
+const cancelCards = days => toCancel(days).map(cancelCard).join('');
 
 const tog = (id, on) => `<input type="checkbox" class="tog" id="${id}" ${on ? 'checked' : ''}>`;
 const opts = (l, cur) => l.map(([v, t]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${t}</option>`).join('');
@@ -76,6 +77,7 @@ function fixTime() {
 }
 function fixEnd() {
   if (!isCost()) return '';
+  if (!edit.term && !edit.termOpen) return `<button class="moreb" data-act="termopen"><span class="grow">${T('Ans Kündigen erinnern')}</span><span class="chev">⌄</span></button>`;
   const t = edit.term && termOf(edit);
   return `<div class="own"><label class="lab" for="fterm">${T('Vertrag läuft bis')}</label><input class="field" type="date" id="fterm" value="${esc(edit.term || '')}">${edit.term ? `<label class="lab" for="fnotice">${T('Kündigungsfrist')}</label><select class="field" id="fnotice">${opts([['', T('Keine')], ...NOTICE.map(k => [k, NOTE_L[k]])], edit.notice || '')}</select><label class="lab" for="frenew">${T('Danach')}</label><select class="field" id="frenew">${opts([[12, T('verlängert sich um 1 Jahr')], [1, T('verlängert sich um 1 Monat')], [0, T('endet automatisch')]], edit.renew || 0)}</select><p class="sub">${t.by ? t.rolling ? T('Inzwischen monatlich kündbar.') : T('Du kannst bis zum {0} kündigen. Die App erinnert dich 30 Tage vorher auf der Startseite.', dLong(t.by)) : T('Nach dem {0} trägt die App nichts mehr ein.', dLong(t.end))}</p>` : `<p class="sub">${T('Mit Enddatum erinnert dich die App rechtzeitig ans Kündigen.')}</p>`}</div>`;
 }
@@ -145,16 +147,17 @@ const retag = (from, to) => DB.all('tx').filter(x => x.tags?.includes(from)).map
 
 /* ---------- Startseite ---------- */
 const HOME = {
-  free: [T('Noch frei bis Monatsende'), m => m === thisMonth() ? freeCard() : ''], limits: [T('Deine Limits'), limitCard], soon: [T('Kommt noch'), m => m === thisMonth() ? soonCard() : ''], open: [T('Noch einzutragen'), m => openCard(m)],
-  chart: [T('Wohin dein Geld geht'), m => breakdown(m)], pot: [T('Urlaubskasse'), m => potCard(m)], treat: [T('Dein Sparpotenzial'), m => treatCard(m)], goals: [T('Ziele'), m => goalCard(m)],
+  open: [T('Noch einzutragen'), m => openCard(m)], chart: [T('Wohin dein Geld geht'), m => breakdown(m, true)], soon: [T('Kommt noch'), m => m === thisMonth() ? soonCard() : ''], pot: [T('Urlaubskasse'), m => potCard(m)],
+  goals: [T('Ziele'), m => goalCard(m)], limits: [T('Deine Limits'), limitCard], treat: [T('Dein Sparpotenzial'), m => treatCard(m)],
 };
-function homeCfg() { const h = DB.get('meta-home') || {}, ok = l => (Array.isArray(l) ? l : []).filter(k => Object.hasOwn(HOME, k)), o = [...new Set(ok(h.order))]; return { order: [...o, ...Object.keys(HOME).filter(k => !o.includes(k))], off: ok(h.off) }; }
+/* Ziele, Limits und Sparpotenzial stehen in der Auswertung und sind hier erst nach dem Einschalten zu sehen. */
+function homeCfg() { const h = DB.get('meta-home'), off = (Array.isArray(h?.off) ? h.off : []).filter(k => Object.hasOwn(HOME, k)); return { off: h?.v === 21 ? off : [...new Set([...off, 'goals', 'limits', 'treat'])] }; }
 function homeSheet() {
-  const { order, off } = homeCfg();
-  sheet(T('Startseite anpassen'), `<p class="sub">${T('Schalte Karten aus, die du nicht brauchst, und bring die wichtigsten nach oben.')}</p><div class="card list">${order.map((k, i) => `<div class="li"><span class="grow${off.includes(k) ? ' dim' : ''}">${HOME[k][0]}</span><button class="ib mv" data-act="homemove" data-v="${k}" data-d="-1" aria-label="${T('{0} nach oben', HOME[k][0])}" ${i ? '' : 'disabled'}>↑</button><button class="ib mv" data-act="homemove" data-v="${k}" data-d="1" aria-label="${T('{0} nach unten', HOME[k][0])}" ${i < order.length - 1 ? '' : 'disabled'}>↓</button><input type="checkbox" class="tog" data-home="${k}" aria-label="${HOME[k][0]}" ${off.includes(k) ? '' : 'checked'}></div>`).join('')}</div><button class="btn alt" data-act="homereset">${T('Zurücksetzen')}</button>`);
+  const { off } = homeCfg();
+  sheet(T('Startseite'), `<p class="sub">${T('Wähle, was auf der Startseite steht. Karten ohne Inhalt bleiben unsichtbar.')}</p><div class="card list">${Object.keys(HOME).map(k => `<label class="li"><span class="grow">${HOME[k][0]}</span><input type="checkbox" class="tog" data-home="${k}" ${off.includes(k) ? '' : 'checked'}></label>`).join('')}</div>`);
 }
-const saveHome = async c => { await DB.write({ put: [{ id: 'meta-home', t: 'meta', ...c }] }); render(); homeSheet(); };
-const treatCard = m => { const s = stats(m); return s.want || s.need ? `<section class="card"><h2>${T('Dein Sparpotenzial')}</h2><div class="sub">${T('Was war notwendig, und was hast du dir bewusst gegönnt?')}</div><div class="stat" style="margin-top:12px;grid-template-columns:1fr 1fr"><div>${T('Notwendig')}<b>${m0(s.need)}</b></div><div>${T('Gegönnt')}<b>${m0(s.want)}</b></div></div></section>` : ''; };
+const saveHome = async c => { await DB.write({ put: [{ id: 'meta-home', t: 'meta', v: 21, ...c }] }); render(); };
+const treatCard = m => { const s = stats(m); return s.want || s.need ? `<section class="card"><h2>${T('Dein Sparpotenzial')}</h2><div class="sub">${T('Was war notwendig, und was hast du dir bewusst gegönnt?')}</div><div class="stat" style="margin-top:12px;grid-template-columns:1fr 1fr"><div>${T('Notwendig')}<b>${m0(s.need)}</b></div><button data-act="want"><span class="lb">${T('Gegönnt')}<span class="chev">›</span></span><b>${m0(s.want)}</b></button></div></section>` : ''; };
 /* Limits haben eine eigene Karte; ist sie ausgeblendet, stehen sie wieder bei den Zielen. */
 function goalCard(m) {
   const any = goalRows(m).length, goals = goalList(m, homeCfg().off.includes('limits')); if (any && !goals) return '';
@@ -210,7 +213,7 @@ const planAct = {
   savefix: saveFix,
   delfix: async () => { const u = await change({ put: [mute(edit.ref)], del: [edit.id] }); closeSheet(); render(); undoToast(T('Wird nicht mehr eingetragen'), u); },
   keepfix: async v => { const f = DB.get(v), u = await change({ put: [{ ...f, kept: termOf(f).by }] }); render(); undoToast(T('Alles klar, der Vertrag läuft weiter'), u); },
-  cancelfix: async v => { const f = DB.get(v), end = termOf(f).end, u = await change({ put: [{ ...f, term: end, renew: 0 }] }); render(); undoToast(T('Wird bis {0} gebucht, danach nicht mehr', dLong(end)), u); },
+  cancelfix: async v => { const f = DB.get(v), end = termOf(f).end, u = await change({ put: [{ ...f, term: end, renew: 0 }] }); render(); undoToast(T('Wird bis {0} gebucht, danach nicht mehr', dLong(end)), u); if (f.amount > 0) hamster({ img: 'jubel', title: T('Gut gekündigt!'), text: T('Das sind {0} mehr im Jahr für dich.', e0(perMonth(f) * 12)) }); },
   quick: async v => { const { id, demo, date, tags, at, ...x } = DB.get(v), u = await change({ put: [{ ...x, id: uid(), date: today(), at: Date.now() }] }); closeSheet(); render(); undoToast(T('{0} eingetragen: {1}', x.note || refName(x), e2(x.amount)), u); },
   again: () => { const { id, demo, at, fix, fixm, auto, tags, ...x } = DB.get(form.id); ui.month = thisMonth(); openForm({ ...x, date: today(), plan: true }); render(); },
   ftag: v => { form.tags = form.tags.includes(v) ? form.tags.filter(t => t !== v) : [...form.tags, v]; $('#ftags').innerHTML = tagHtml(); },
@@ -219,8 +222,7 @@ const planAct = {
   savetag: async () => { const n = $('#tgn').value.trim(); if (!n) return err(T('Bitte gib einen Namen ein.')); const t = allTags().find(x => x !== edit.tag && x.toLowerCase() === n.toLowerCase()) || n; await DB.write({ put: retag(edit.tag, t) }); ui.tag = t; closeSheet(); render(); },
   deltag: async () => { const u = await change({ put: retag(edit.tag, null) }); ui.tag = null; closeSheet(); render(); undoToast(T('Schlagwort entfernt, die Buchungen bleiben'), u); },
   hide: () => { HIDE = !HIDE; localStorage.setItem('hide', HIDE ? 'on' : 'off'); render(); },
-  homecfg: homeSheet, homereset: async () => { await DB.write({ del: ['meta-home'] }); render(); homeSheet(); },
-  homemove: async (v, el) => { const c = homeCfg(), a = c.order.indexOf(v), b = a + +el.dataset.d; if (!c.order[b]) return; [c.order[a], c.order[b]] = [c.order[b], c.order[a]]; await saveHome(c); $(`#sheet [data-act=homemove][data-v="${v}"][data-d="${el.dataset.d}"]:not(:disabled)`)?.focus(); },
+  homecfg: homeSheet, termopen: () => { grabFix(); edit.termOpen = true; drawFix(); },
   review: reviewSheet, reviewdone: async v => { if (!(DB.get('meta-review')?.month >= v)) await DB.write({ put: [{ id: 'meta-review', t: 'meta', month: v }] }); closeSheet(); render(); },
   eicon: v => { edit.icon = v; $('#icos').innerHTML = iconPick(); },
 };

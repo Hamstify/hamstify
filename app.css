@@ -26,7 +26,6 @@ h2{font-size:17px;margin:0}
 .ib:disabled{opacity:.35}
 .hero{background:radial-gradient(120% 140% at 85% 0,#17573b 0,#10291e 48%,#141716 100%);padding:20px}
 .hero .big{font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1.15}
-.hero .top{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px}
 .span{display:flex;flex:none;margin-right:-4px}.hero .span{margin:-8px -8px 0 0}
 .span button{width:38px;height:44px;display:grid;place-items:center}
 .span span{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;color:var(--ink2);background:rgba(255,255,255,.07)}
@@ -151,3 +150,36 @@ h2{font-size:17px;margin:0}
 .pair button,.stat button{color:inherit;font-family:inherit;text-align:left}.stat button{font-size:13px;color:var(--ink2);min-width:0}.stat button b.good{color:var(--good)}.pair .lb,.stat .lb{flex-wrap:nowrap;gap:5px}.pair .lb{justify-content:space-between}@media(max-width:350px){.hero .pair.three{gap:6px}.hero .pair.three>*{padding:9px 7px;font-size:12px}.hero .pair.three b{font-size:15px}}.pair button b.good{color:var(--good)}
 .stat.four{grid-template-columns:1fr 1fr;margin-top:12px}
 .flag{width:27px;height:18px;flex:none;border-radius:4px;box-shadow:0 0 0 1px rgba(255,255,255,.22)}.btn .flag{display:inline-block;vertical-align:-3px;margin-right:10px}.sub .flag{display:inline-block;width:21px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:7px}
+
+/* v21: ruhigere Karten, Hamster und Belohnungen */
+.card{border:1px solid rgba(255,255,255,.035)}
+.btn,.chip,.qk,.ib,#nav button{transition:transform .12s ease-out}.btn:active,.chip:active,.qk:active,.ib:active,#nav .add:active{transform:scale(.96)}
+@keyframes grow{from{transform:scaleX(0)}}.card .bar i{transform-origin:0 50%;animation:grow .45s cubic-bezier(.2,.8,.2,1)}
+.hero{position:relative;overflow:hidden}.hero .top{font-size:16px}.hero .hint{margin-top:2px;min-height:19px}
+.ham{position:absolute;right:14px;top:14px;width:92px;height:104px;display:grid;place-items:end center;z-index:1}.ham img{height:100%;max-width:100%;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45));animation:hop .5s cubic-bezier(.3,1.5,.5,1)}
+.hero .ham+.top,.hero .ham~.row,.hero .ham~.hint{padding-right:100px}.hero .pair,.hero .foot{position:relative;z-index:2}
+@keyframes hop{from{transform:translateY(16px) scale(.9);opacity:0}}
+.foot{margin-top:8px;min-height:44px}.foot b{color:var(--ink)}.hero .calc{margin-top:2px}
+.mid.notes{margin:-10px auto 4px}
+.stack{position:relative;margin-bottom:14px}.stack>.card{margin-bottom:0;position:relative;z-index:1}.stack:after{content:"";position:absolute;inset:auto 14px -6px;height:24px;border-radius:0 0 18px 18px;background:var(--soft)}
+.setup img{height:76px}.setup .row{margin-bottom:8px}.tick{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--on);display:grid;place-items:center;font-size:15px;font-weight:700;flex:none}.li:disabled .tick{background:var(--accent);color:var(--on-accent);box-shadow:none}
+.day.between{align-items:baseline}
+.fold{border-top:1px solid var(--line);padding-left:14px}
+.days{display:flex;gap:8px}.days .chip{flex:none;min-height:48px;border-radius:12px;border:1px solid var(--line);padding:0 13px}.days .field{min-width:0;flex:1}@media(max-width:350px){.days .chip{padding:0 9px;font-size:14px}}
+.moreb{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;margin-top:14px;padding:0 14px;border-radius:14px;background:var(--card);font-weight:600;font-size:15px}.moreb .sub{flex:1;text-align:right;font-weight:400}.moreb>span:first-child{flex:none}.moreb>.grow{flex:1!important}
+.stick{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom));z-index:2;margin:0 -16px -8px;padding:14px 16px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(transparent,var(--bg) 28%)}.stick .btn{margin-top:0}
+.seg button{white-space:nowrap}
+/* Hamster-Moment */
+#hm{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden}
+.hm{pointer-events:auto;position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 100px);width:min(calc(100% - 32px),440px);transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:14px 16px 14px 122px;min-height:104px;border-radius:24px;background:linear-gradient(110deg,#17573b,#12241b 60%,#141716);border:1px solid rgba(47,217,138,.32);box-shadow:0 14px 44px rgba(0,0,0,.6);animation:pops .5s cubic-bezier(.2,1.25,.4,1)}
+.hm img{position:absolute;left:10px;bottom:6px;height:122px;max-width:98px;object-fit:contain;object-position:50% 100%;animation:cheer .55s .25s ease-in-out 3}.hm b{display:block;font-size:18px;letter-spacing:-.01em;margin-bottom:3px}.hm span span{color:#c3cdc8;font-size:14.5px}
+@keyframes pops{from{transform:translate(-50%,130px);opacity:0}}@keyframes cheer{50%{transform:translateY(-9px) rotate(-3deg)}}
+.rain i{position:absolute;top:-30px;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe9a0,#f0b429 55%,#b97a10);box-shadow:inset 0 0 0 2px rgba(255,236,170,.5);opacity:0;animation:rain 1.7s ease-in}.rain i:nth-child(3n){width:13px;height:13px}
+@keyframes rain{0%{opacity:0;transform:none}12%{opacity:1}80%{opacity:1}100%{opacity:0;transform:translateY(82vh) rotateY(900deg)}}
+.cheer #toast{bottom:calc(env(safe-area-inset-bottom) + 238px)}
+@media(prefers-reduced-motion:reduce){.rain{display:none}}
+/* Vorratskammer */
+.pantry{text-align:center;padding:4px 0 6px}.pantry img{height:170px;display:block;margin:0 auto 12px;animation:hop .5s cubic-bezier(.3,1.5,.5,1)}.pantry .big{font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1.15;color:var(--accent)}.pantry .bar{margin:12px 0 6px}
+.coins{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}.coin{font-size:13px;font-weight:700;color:#3a2603;padding:7px 12px;border-radius:20px;background:linear-gradient(160deg,#ffe39a,#eeb02a 60%,#c98612)}
+.panel .err:empty{min-height:0;margin:0}
+#fquick:not(:empty)+#fev:not(:empty){margin-top:14px}
