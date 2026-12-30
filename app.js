@@ -109,7 +109,7 @@ function heroCard(m) {
   const calc = f && ui.freeOpen ? `<div class="calc"><div class="between sub"><span>${f.guess ? T('Einnahmen laut Ziel') : T('Einnahmen, auch noch erwartete')}</span><span class="num">${m0(f.income)}</span></div>${line(T('Schon ausgegeben'), f.out)}${line(T('Schon gespart und zurückgelegt'), f.put)}${line(T('Steht noch an'), f.due)}${line(T('Rücklage für spätere Zahlungen'), f.later)}${f.back > 0 ? line(T('Schon zurückgelegt'), f.back, '+') : ''}${line(T('Fehlt bis zum Monatsziel'), f.goal)}<div class="between"><span>${T('Noch frei')}</span><b class="num">${m0(f.free)}</b></div></div>` : '';
   return `<section class="card hero"><button class="ham" data-act="pantry" aria-label="${T('Vorratskammer')}">${pose(mood(m, f))}</button><div class="top">${f ? T('Noch frei bis Monatsende') : now ? T('Bisheriger Überschuss') : T('Überschuss')}</div><div class="row"><div class="big">${m0(f ? f.free : s.left)}</div><button class="eye" data-act="hide" aria-label="${HIDE ? T('Beträge zeigen') : T('Beträge verbergen')}" aria-pressed="${HIDE}">${glyph(HIDE ? 'eyeoff' : 'eye')}</button></div><div class="sub hint">${text}</div>
     <div class="pair three"><div>${T('Einnahmen')}<b>${m0(s.in)}</b></div><div>${T('Ausgaben')}<b>${m0(s.out)}</b></div><button data-act="tab" data-v="save"><span class="lb">${T('Gespart')}<span class="chev">›</span></span><b class="${s.save > 0 ? 'good' : ''}">${m0(s.save)}</b></button></div>${potLine(s)}
-    ${now ? `<div class="between foot"><span class="sub">${T('Heute {0} · diese Woche {1}', `<b class="num">${m0(stats(today()).out)}</b>`, `<b class="num">${m0(stats(thisWeek()).out)}</b>`)}</span>${f ? `<button class="link" data-act="freeinfo" aria-expanded="${!!ui.freeOpen}">${ui.freeOpen ? T('Weniger') : T('Rechnung')}</button>` : ''}</div>${calc}` : ''}</section>`;
+    ${now ? `<div class="between foot"><span class="sub">${T('Heute {0} · diese Woche {1}', `<b class="num">${m0(stats(today()).out)}</b>`, `<b class="num">${m0(stats(thisWeek()).out)}</b>`)}</span></div>${f ? `<button class="how between" data-act="freeinfo" aria-expanded="${!!ui.freeOpen}"><span>${T('So wird gerechnet')}</span><span class="chev cv${ui.freeOpen ? ' up' : ''}">›</span></button>` : ''}${calc}` : ''}</section>`;
 }
 const potLine = s => s.pot ? `<div class="sub" style="margin-top:10px">${T(s.pot > 0 ? 'Dazu {0} für Urlaub zurückgelegt' : '{0} aus der Urlaubskasse entnommen', e0(Math.abs(s.pot)))}</div>` : '';
 /* Beendete, aber nicht abgeschlossene Events: Ihre Ausgaben sind noch nicht mit der Urlaubskasse verrechnet. */
@@ -143,10 +143,15 @@ function vHome() {
     + Object.keys(HOME).filter(k => !off.includes(k) && !(k === 'chart' && start && !stats(m).out)).map(k => HOME[k][1](m)).join('');
 }
 /* Erscheint nur, wenn im Monat m ein Event stattfindet, bezahlt oder abgeschlossen wurde. */
+/* Sparziel und Urlaubskasse lassen sich auf der Startseite zuklappen; der Zustand bleibt auf dem Gerät gemerkt. */
+const SHUT = new Set((localStorage.getItem('shut') || '').split(',').filter(Boolean));
+const shutCard = (k, c, pic, name, sub, end = '') => `<section class="card shut ${c}"><button class="row" data-act="cardfold" data-v="${k}" aria-expanded="false">${pic}<span class="grow"><h2>${name}</h2><span class="sub">${sub}</span></span>${end}<span class="chev cv">›</span></button></section>`;
+const openHead = (k, name, link) => `<div class="between ohead"><button class="grow" data-act="cardfold" data-v="${k}" aria-expanded="true"><h2>${name}</h2></button>${link}<button class="chev" data-act="cardfold" data-v="${k}" aria-label="${T('Zuklappen')}"><span class="cv up">›</span></button></div>`;
 function potCard(m) {
   const list = DB.all('event').filter(e => e.from.slice(0, 7) <= m && e.to.slice(0, 7) >= m || e.closed?.date.startsWith(m) || evPays(e.id).some(x => x.date.startsWith(m))).sort((a, b) => a.from.localeCompare(b.from));
   if (!list.length) return '';
-  return `<section class="card"><div class="between"><h2>${T('Urlaubskasse')}</h2><button class="link" data-act="tab" data-v="trips">${T('Öffnen ›')}</button></div><div class="big2" style="margin:0">${m0(potBalance())}</div><div class="sub" style="margin-bottom:6px">${T('aktuell verfügbar')}</div>${list.map(evRow).join('')}</section>`;
+  if (SHUT.has('pot')) return shutCard('pot', '', tile('suitcase', 'var(--accent)'), T('Urlaubskasse'), list.map(e => esc(e.name)).join(' · '), `<b class="num">${m0(potBalance())}</b>`);
+  return `<section class="card">${openHead('pot', T('Urlaubskasse'), `<button class="link" data-act="tab" data-v="trips">${T('Öffnen ›')}</button>`)}<div class="big2" style="margin:0">${m0(potBalance())}</div><div class="sub" style="margin-bottom:6px">${T('aktuell verfügbar')}</div>${list.map(evRow).join('')}</section>`;
 }
 const backLink = () => `<button class="link" data-act="tab" data-v="${ui.from}">‹ ${{ set: T('Mehr'), rep: T('Auswertung') }[ui.from] || T('Monat')}</button>`;
 function vTrips() {
@@ -597,6 +602,7 @@ const act = {
   fixall: async () => { const l = openAll(ui.month).filter(f => f.amount != null && !f.auto); if (!await ask(T('Alle eintragen?'), T('{0}. Alles mit dem üblichen Betrag.', l.map(refName).join(', ')), T('{0} Buchungen eintragen', l.length))) return; const u = await change({ put: l.map(f => fixTx(f, ui.month)) }); render(); undoToast(T('Alle eingetragen'), u); },
   fixskip: async v => { const u = await change({ put: [{ id: `skip-${ui.month}-${v}`, t: 'skip', ...(openItem(v).demo ? { demo: true } : {}) }] }); render(); undoToast(T('Für diesen Monat ausgelassen'), u); },
   fixopen: v => { const f = openItem(v), { id, ...x } = fixTx(f, ui.month); if (f.every) x.plan = true; if (f.amount == null) x.date = today(); openForm(x); },
+  cardfold: k => { SHUT.has(k) ? SHUT.delete(k) : SHUT.add(k); localStorage.setItem('shut', [...SHUT].join()); render(); },
   freeinfo: () => { ui.freeOpen = !ui.freeOpen; render(); },
   sortmode: v => { sorting = !sorting; TITLE[v] ? manage(v) : openCat(v); },
   move: async (v, el) => {

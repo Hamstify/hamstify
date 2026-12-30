@@ -202,3 +202,9 @@ h2{font-size:17px;margin:0}
 @keyframes full{0%{transform:scale(.8);opacity:0}18%{transform:none;opacity:1}40%{transform:scale(1.03,.98)}55%{transform:scale(1.06,1) rotate(-1.5deg)}65%{transform:scale(1.08,1.01) rotate(1.5deg)}75%{transform:scale(1.1,1.02) rotate(-2deg)}85%{transform:scale(1.13,1.03) rotate(2deg)}100%{transform:scale(1.17,1.05)}}
 @keyframes spit{0%{transform:scale(1.05,.96)}50%{transform:scale(.98,1.03)}100%{transform:none}}
 .btxt{position:relative;text-align:center;width:100%;max-width:360px;margin-top:10px}.btxt h1{margin:0 0 4px}.btxt .big{font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1.15;color:#ffd35c}.btxt p{margin:6px 0 0;overflow-wrap:anywhere}.btxt .btn{margin-top:20px}.pop .btxt{animation:hop .5s .5s cubic-bezier(.3,1.5,.5,1) backwards}
+
+/* v24: Rechenweg als eigene Zeile, klappbare Karten auf der Startseite */
+.hero .foot{min-height:0;margin-top:12px}.how{position:relative;z-index:2;width:100%;min-height:46px;margin:12px 0 -12px;border-top:1px solid rgba(255,255,255,.09);color:var(--ink2);font-size:14px;font-weight:600;text-align:left}.how .chev{margin-right:4px}.how+.calc{margin-top:12px;border-top:0;padding-top:0}
+.ohead{gap:4px}.ohead>.grow{min-width:0;min-height:44px;text-align:left}.ohead h2{overflow-wrap:anywhere}.ohead .link{flex:none}.ohead>.chev{flex:none;width:36px;min-height:44px;margin-right:-10px;text-align:right;padding-right:10px}
+.shut,.hero.shut{padding:0}.shut>button{width:100%;min-height:68px;padding:12px 16px;gap:12px;text-align:left}.shut .grow{min-width:0}.shut h2,.shut .sub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.shut img{width:52px;height:52px;margin:-4px -2px -4px -6px;object-fit:contain;flex:none}.shut .num{font-size:17px;flex:none}
+.cv{display:inline-block;transform:rotate(90deg);font-size:18px;line-height:1}.cv.up{transform:rotate(-90deg)}
