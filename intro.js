@@ -3,8 +3,8 @@
    Der Hamster ist ein Video bis zu den Goldzähnen, den Schriftzug danach zeichnet wordmark.js gestochen scharf.
    Startet das Video nicht (z. B. im Stromsparmodus), erscheint sofort die App. */
 const Intro = {
-  on: () => localStorage.getItem('intro') !== 'off',
-  set: v => localStorage.setItem('intro', v ? 'on' : 'off'),
+  on: () => STORE.getItem('intro') !== 'off',
+  set: v => STORE.setItem('intro', v ? 'on' : 'off'),
   play() {
     const box = document.getElementById('intro'), v = box.querySelector('video'), cv = box.querySelector('canvas'), c = cv.getContext('2d');
     let done = false, wait, t = 0, last = 0;

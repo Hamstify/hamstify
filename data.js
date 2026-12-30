@@ -4,7 +4,7 @@ const DB = {
   items: new Map(), db: null,
   open() {
     return new Promise((ok, no) => {
-      const r = indexedDB.open('haushaltsbuch', 1);
+      const r = indexedDB.open(DBNAME, 1);
       r.onupgradeneeded = () => r.result.createObjectStore('items', { keyPath: 'id' });
       r.onerror = () => no(r.error);
       r.onsuccess = () => {
@@ -173,6 +173,26 @@ function demoItems() {
   trip(3, 'Wochenendtrip', rel(-1), rel(3), 40000, false, [[2, 5900, rel(-1), 'Zugtickets'], [1, 3240, rel(-1), 'Abendessen']]);
   out.push({ id: 'goal-' + start, t: 'goal', month: start, income: 260000, save: 25000, cats: { 'cat-1': 35000, 'cat-4': 15000, 'cat-7': 10000 }, demo: true });
   return out;
+}
+
+/* Testmodus: Beispieldaten plus alles, was sonst erst mit der Zeit entsteht. Ohne Kennzeichen, damit sich die App wie im Alltag verhält. */
+function testItems() {
+  const now = today(), m0 = thisMonth(), out = demoItems(), goal = (k, name, icon, g, i) => out.push({ id: 'test-sub-' + k, t: 'sub', cat: 'cat-save', name: T(name), kind: 'save', icon, order: 20 + i, sug: false }, { id: 'test-ziel-' + k, t: 'target', ref: 'test-sub-' + k, ...g });
+  const put = (id, ref, amount, date, more) => date <= now && out.push({ id, t: 'tx', type: 'out', ref, amount, date, note: '', pay: null, need: null, at: 1, ...more });
+  const from = dayIn(shiftMonth(m0, -5), 1);
+  goal('rad', 'Neues Fahrrad', 'star', { goal: 120000, months: 9, from, start: 10000 }, 1);
+  out.push({ id: 'test-fix-rad', t: 'fix', type: 'out', ref: 'test-sub-rad', amount: 12000, day: 1, pay: null, from: from.slice(0, 7), auto: true });
+  for (let m = from.slice(0, 7); m <= m0; m = shiftMonth(m, 1)) put('test-rad-' + m, 'test-sub-rad', 12000, dayIn(m, 1), { fix: 'test-fix-rad', fixm: m, auto: true });
+  goal('ohr', 'Kopfhörer', 'music', { goal: 20000, months: 12, from: dayIn(shiftMonth(m0, -2), 1), start: 5000 }, 2);
+  put('test-ohr-1', 'test-sub-ohr', 8000, dayIn(shiftMonth(m0, -2), 10)); put('test-ohr-2', 'test-sub-ohr', 6000, dayIn(shiftMonth(m0, -1), 10));
+  goal('cam', 'Kamera', 'gift', { goal: 30000, months: 6, from: dayIn(shiftMonth(m0, -8), 1), start: 0, done: dayIn(shiftMonth(m0, -4), 5) }, 3);
+  put('test-cam-1', 'test-sub-cam', 15000, dayIn(shiftMonth(m0, -7), 5)); put('test-cam-2', 'test-sub-cam', 15000, dayIn(shiftMonth(m0, -4), 5));
+  const trip = (k, name, a, b, budget) => out.push({ id: 'test-ev-' + k, t: 'event', name: T(name), from: addDays(now, a), to: addDays(now, b), budget, closed: null });
+  trip('stadt', 'Städtereise', -12, -9, 30000); trip('ski', 'Skiurlaub', 40, 46, 90000);
+  [[0, 14900, -12, 'Hotel'], [1, 6350, -11, 'Restaurants'], [3, 2400, -10, 'Museum']].forEach(([c, amount, d, note], i) => out.push({ id: 'test-evtx-' + i, t: 'evtx', ev: 'test-ev-stadt', ref: 'evc-' + c, amount, date: addDays(now, d), note: T(note), pay: 'pay-0' }));
+  put('test-heute', 'sub-1-0', 2340, now, { note: T('Supermarkt'), pay: 'pay-0', need: 'need' });
+  out.push({ id: 'meta-home', t: 'meta', v: 21, off: [] });
+  return out.map(({ demo, ...i }) => i);
 }
 
 /* Auswertung eines Zeitraums: 'JJJJ', 'JJJJ-MM', 'JJJJ-MM-TT' oder [von, bis] */

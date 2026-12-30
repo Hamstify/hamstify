@@ -4,7 +4,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const F0 = new Intl.NumberFormat(LOC, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const F2 = new Intl.NumberFormat(LOC, { style: 'currency', currency: 'EUR' });
 /* Verborgene Beträge: überall Punkte statt Zahlen, nur Eingabefelder und der Export zeigen echte Werte. */
-let HIDE = localStorage.getItem('hide') === 'on';
+let HIDE = STORE.getItem('hide') === 'on';
 const DOTS = F0.format(0).replace('0', '•••');
 const e0 = c => HIDE ? DOTS : F0.format(Math.round(c / 100) || 0), e2 = c => HIDE ? DOTS : F2.format(c / 100);
 /* Minusbeträge sind überall rot, damit sie in Listen und Übersichten sofort auffallen. */
@@ -21,7 +21,7 @@ const live = t => DB.all(t).filter(i => !i.arch).sort(byOrder);
 const REQ = `<sup class="req" aria-label="${T('Pflichtfeld')}">*</sup>`, NOTE = `<p class="sub"><span class="req">*</span> ${T('Pflichtfeld')}</p>`;
 const subsOf = c => DB.all('sub').filter(s => s.cat === c).sort(byOrder);
 const colOf = c => c?.save ? 'var(--accent)' : `var(--c${c && c.color >= 1 && c.color <= 8 ? c.color : 0})`;
-const ui = { tab: 'home', from: 'home', chart: localStorage.getItem('chart') === 'pct' ? 'pct' : 'pie', allOpen: false, month: thisMonth(), drill: null, more: localStorage.getItem('more') === 'on', rep: 'month', year: thisMonth().slice(0, 4), sel: null, cmp: null, cmpMode: 'month', cmpCat: null, q: '', filt: 'all', ev: null, evCat: null };
+const ui = { tab: 'home', from: 'home', chart: STORE.getItem('chart') === 'pct' ? 'pct' : 'pie', allOpen: false, month: thisMonth(), drill: null, more: STORE.getItem('more') === 'on', rep: 'month', year: thisMonth().slice(0, 4), sel: null, cmp: null, cmpMode: 'month', cmpCat: null, q: '', filt: 'all', ev: null, evCat: null };
 let form = null;
 
 /* ---------- Bausteine ---------- */
@@ -144,7 +144,7 @@ function vHome() {
 }
 /* Erscheint nur, wenn im Monat m ein Event stattfindet, bezahlt oder abgeschlossen wurde. */
 /* Sparziel und Urlaubskasse lassen sich auf der Startseite zuklappen; der Zustand bleibt auf dem Gerät gemerkt. */
-const SHUT = new Set((localStorage.getItem('shut') || '').split(',').filter(Boolean));
+const SHUT = new Set((STORE.getItem('shut') || '').split(',').filter(Boolean));
 const shutCard = (k, c, pic, name, sub, end = '') => `<section class="card shut ${c}"><button class="row" data-act="cardfold" data-v="${k}" aria-expanded="false">${pic}<span class="grow"><h2>${name}</h2><span class="sub">${sub}</span></span>${end}<span class="chev cv">›</span></button></section>`;
 const openHead = (k, name, link) => `<div class="between ohead"><button class="grow" data-act="cardfold" data-v="${k}" aria-expanded="true"><h2>${name}</h2></button>${link}<button class="chev" data-act="cardfold" data-v="${k}" aria-label="${T('Zuklappen')}"><span class="cv up">›</span></button></div>`;
 function potCard(m) {
@@ -251,16 +251,27 @@ function vSet() {
   const fold = (g, act, l, open, body) => `<button class="li" data-act="${act}" aria-expanded="${!!open}">${tile(g, 'var(--ink2)')}<span class="grow">${l}</span><span class="chev">${open ? '⌃' : '⌄'}</span></button>${open ? body : ''}`;
   return `<h1>${T('Mehr')}</h1><section class="card list">${li('repeat', 'tab', 'fix', T('Verträge & Abos'), contracts().filter(f => !ended(f, today())).length)}${li('coins', 'tab', 'save', T('Sparen'))}${li('suitcase', 'tab', 'trips', T('Urlaub & Events'))}${li('star', 'goals', '', T('Ziele & Limits'))}${li('leaf', 'pantry', '', T('Vorratskammer'))}</section>
     <span class="lab">${T('Deine Daten')}</span><section class="card list">${li('shield', 'export', '', T('Backup sichern'), b ? new Date(b.at).toLocaleDateString(LOC) : T('noch keins'))}${li('repeat', 'import', '', T('Backup wiederherstellen'))}${li('doc', 'excel', '', T('Als Excel exportieren'))}</section><p class="sub">${T('Deine Daten liegen nur auf diesem Gerät. Löschst du die App, sind sie ohne Backup weg.')}</p>
-    <span class="lab">${T('Anpassen')}</span><section class="card list">${fold('basket', 'lists', T('Kategorien und Listen'), ui.lists, `<div class="fold">${lists.join('')}</div>`)}${li('home', 'homecfg', '', T('Startseite'))}${li('book', 'langs', '', T('Sprache'), flag(LANG) + LANGS[LANG].name)}${sw('eyeoff', T('Beträge verbergen'), tog('hideon', HIDE))}${sw('play', T('Start-Animation'), tog('introon', Intro.on()))}</section><input type="file" id="file" accept=".json,application/json" hidden>`;
+    <span class="lab">${T('Anpassen')}</span><section class="card list">${fold('basket', 'lists', T('Kategorien und Listen'), ui.lists, `<div class="fold">${lists.join('')}</div>`)}${li('home', 'homecfg', '', T('Startseite'))}${li('book', 'langs', '', T('Sprache'), flag(LANG) + LANGS[LANG].name)}${sw('eyeoff', T('Beträge verbergen'), tog('hideon', HIDE))}${sw('play', T('Start-Animation'), tog('introon', Intro.on()))}${TEST ? '' : li('compass', 'modesheet', '', T('Testmodus'))}</section><input type="file" id="file" accept=".json,application/json" hidden>`;
 }
 /* Beim ersten Öffnen: Die Sprache steht noch nicht fest, deshalb ist diese Seite zweisprachig. */
 const vLang = () => `<div class="welcome"><img src="icon-192.png" alt=""><h1 style="margin-top:20px">Wähle deine Sprache<br><span class="sub" style="font-size:.7em">Choose your language</span></h1>${Object.entries(LANGS).map(([k, l]) => `<button class="btn alt" lang="${k}" data-act="setlang" data-v="${k}">${flag(k)}${l.name}</button>`).join('')}</div>`;
 const langSheet = () => sheet(T('Sprache'), `<div class="card list">${Object.entries(LANGS).map(([k, l]) => `<button class="li" lang="${k}" data-act="setlang" data-v="${k}" aria-pressed="${k === LANG}">${flag(k)}<span class="grow">${l.name}</span><span class="chev">${k === LANG ? '✓' : ''}</span></button>`).join('')}</div><p class="sub">${T('Eigene Namen und Notizen bleiben, wie du sie geschrieben hast.')}</p>`);
+/* Steht beim Öffnen vor der App, solange die Auswahl eingeschaltet ist. */
+let asking = Mode.ask();
+const modeRow = (act, v, pic, name, sub) => `<button class="card row mrow" data-act="${act}" data-v="${v}">${pic}<span class="grow"><b>${name}</b><span class="sub">${sub}</span></span><span class="chev">›</span></button>`;
+const modeRows = () => modeRow('mode', 'demo', '<img src="hamster-ziel5.webp" alt="">', T('Testmodus'), T('Alles ist schon mit erfundenen Zahlen ausgefüllt.'))
+  + (Mode.running() ? modeRow('modeon', 'neu', '<img src="hamster-ziel3.webp" alt="">', T('Testlauf fortsetzen'), T('Mach dort weiter, wo du aufgehört hast.')) : '')
+  + modeRow('mode', 'neu', '<img src="hamster-ziel1.webp" alt="">', T('Testlauf von null'), T('Wie beim allerersten Öffnen, ganz ohne Daten.'));
+const vMode = () => `<div class="welcome modes"><h1>${T('Womit möchtest du starten?')}</h1>${modeRow('modereal', '', '<img src="icon-192.png" alt="" class="app">', T('Mein Haushaltsbuch'), T('Deine echten Daten'))}<span class="lab">${T('Ausprobieren')}</span>${modeRows()}<p class="sub">${T('Tests laufen getrennt. Deine echten Daten bleiben dabei unverändert.')}</p></div>`;
+const modeSheet = () => sheet(T('Testmodus'), `<p class="sub">${T('Tests laufen getrennt. Deine echten Daten bleiben dabei unverändert.')}</p>${modeRows()}<label class="set"><span class="grow"><b>${T('Auswahl beim Start')}</b><div class="sub">${T('Fragt bei jedem Öffnen, ob du testen möchtest.')}</div></span>${tog('modeask', localStorage.getItem('modeask') !== 'off')}</label>`);
+const testBar = () => { const b = $('#test'); b.hidden = !TEST; b.innerHTML = TEST ? `<span>${MODE === 'demo' ? T('Testmodus') : T('Testlauf von null')}</span><button data-act="modeend">${T('Beenden')}</button>` : ''; };
 function vWelcome() {
   return `<div class="welcome"><img src="icon-192.png" alt=""><h1 style="margin-top:20px">${T('Willkommen bei Hamstify')}</h1><p class="sub" style="font-size:16px">${T('Trage Einnahmen und Ausgaben selbst ein und sieh jeden Monat, wohin dein Geld geht. Alles bleibt auf diesem Gerät.')}</p><button class="btn" data-act="start">${T('Leer starten')}</button><button class="btn alt" data-act="startdemo">${T('Mit Beispieldaten ansehen')}</button><button class="btn alt" data-act="import">${T('Backup wiederherstellen')}</button><input type="file" id="file" accept=".json,application/json" hidden></div>`;
 }
 const ICON = { home: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M16 3.5A9 9 0 0 1 20.500 8H16z"/>', tx: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', rep: '<path d="M5 20v-7M12 20V4M19 20v-11"/>', set: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/>' };
 function render(top) {
+  testBar();
+  if (asking) { $('#nav').hidden = true; $('#main').innerHTML = vMode(); return; }
   const ready = !!CHOSEN && !!DB.get('meta-start');
   $('#nav').hidden = !ready;
   $('#main').innerHTML = ready ? ({ home: vHome, tx: vTx, rep: vRep, set: vSet, trips: vTrips, event: vEvent, fix: vFix, save: vSave })[ui.tab]() : CHOSEN ? vWelcome() : vLang();
@@ -517,6 +528,7 @@ const listSheet = id => sheet(DB.get(id).name, (() => { const p = ui.tab === 'sa
 /* ---------- Backup und Excel-Export ---------- */
 /* Auf dem iPhone öffnet sich das Teilen-Menü, sonst wird die Datei geladen. false = abgebrochen */
 async function shareFile(file) {
+  if (TEST) file = new File([file], 'Test-' + file.name, { type: file.type });
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return false; throw e; }
   } else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
@@ -538,13 +550,14 @@ function drawExcel() {
 
 async function exportData() {
   const items = [...DB.items.values()].filter(i => i.id !== 'meta-backup');
-  const file = new File([JSON.stringify({ app: 'haushaltsbuch', version: 1, items })], `Hamstify-${today()}.json`, { type: 'application/json' });
+  const file = new File([JSON.stringify({ app: 'haushaltsbuch', version: 1, ...(TEST ? { test: true } : {}), items })], `Hamstify-${today()}.json`, { type: 'application/json' });
   if (!await shareFile(file)) return;
   await DB.write({ put: [{ id: 'meta-backup', t: 'meta', at: Date.now(), month: thisMonth() }] }); render(); toast(T('Backup erstellt'));
 }
 async function importData(file) {
   let j; try { j = JSON.parse(await file.text()); } catch { j = null; }
   if (!checkBackup(j)) return toast(T('Das ist keine gültige Backup-Datei.'));
+  if (j.test && !TEST) return toast(T('Dieses Backup stammt aus dem Testmodus. Es würde deine echten Daten ersetzen.'));
   const n = j.items.filter(i => i.t === 'tx').length;
   if (!await ask(T('Backup wiederherstellen?'), T('Die Datei enthält {0} Buchungen. Alles, was jetzt in der App steht, wird dadurch ersetzt.', n), T('Ersetzen'), true)) return;
   const add = missingItems(j.items), ids = new Set([...add.map(i => i.id), 'meta-start']);
@@ -556,7 +569,9 @@ const begin = async extra => { const refs = new Set(extra.map(i => i.ref)), base
 /* ---------- Aktionen ---------- */
 const act = {
   ...planAct, ...goalAct,
-  langs: langSheet, setlang: v => { if (v === LANG && CHOSEN) return closeSheet(); localStorage.setItem('lang', v); sessionStorage.setItem('nointro', '1'); location.reload(); },
+  langs: langSheet, setlang: v => { if (v === LANG && CHOSEN) return closeSheet(); if (MODE === 'demo') sessionStorage.setItem('fill', 'demo'); sessionStorage.setItem('mode', MODE); STORE.setItem('lang', v); sessionStorage.setItem('nointro', '1'); location.reload(); },
+  mode: v => Mode.go(v, true), modeon: v => Mode.go(v), modesheet: modeSheet, modereal: () => { sessionStorage.setItem('mode', 'real'); asking = false; $('#main').innerHTML = ''; boot(); },
+  modeend: () => Mode.go('real'),
   start: () => begin([]), startdemo: () => begin(demoItems()),
   tab: v => { if (['trips', 'fix', 'save'].includes(v) && ['home', 'set', 'rep'].includes(ui.tab)) ui.from = ui.tab; if (v === 'save') openSave(); ui.tab = v; ui.tg = null; ui.tag = null; ui.drill = null; ui.allNotes = ui.catAll = false; render(true); },
   month: v => { ui.month = shiftMonth(ui.month, +v); render(); },
@@ -571,7 +586,7 @@ const act = {
   addin: () => openForm({ type: 'in' }), catall: () => { ui.catAll = true; render(); }, allnotes: () => { ui.allNotes = true; render(); }, lists: () => { ui.lists = !ui.lists; render(); },
   want: () => { ui.tab = 'tx'; ui.filt = 'want'; ui.q = ''; ui.tag = null; render(true); }, pantry: pantrySheet, hmclose: hamsterBye,
   fall: () => { form.allCat = true; drawForm(); },
-  fmore: () => { ui.more = !ui.more; localStorage.setItem('more', ui.more ? 'on' : 'off'); drawForm(); }, fday: v => { $('#fdate').value = addDays(today(), +v); markDay(); limHint(); }, frepmore: () => { form.repMore = true; drawForm(); },
+  fmore: () => { ui.more = !ui.more; STORE.setItem('more', ui.more ? 'on' : 'off'); drawForm(); }, fday: v => { $('#fdate').value = addDays(today(), +v); markDay(); limHint(); }, frepmore: () => { form.repMore = true; drawForm(); },
   add: () => openForm(), edit: v => { const x = DB.get(v); if (x.t === 'evtx' && DB.get(x.ev).closed) return toast(T('Öffne das Event zuerst wieder, um etwas zu ändern.')); openForm(x); }, close: closeSheet, yes: () => endAsk(true), no: () => endAsk(false),
   fev: v => { if ((v || null) !== form.ev) { form.ev = v || null; form.type = 'out'; form.ref = form.cat = null; drawForm(); } },
   ftype: v => { if (v !== form.type) { form.type = v; form.ref = form.newSub = null; form.cat = v === 'save' ? saveCat().id : null; drawForm(); } },
@@ -596,13 +611,13 @@ const act = {
   sign: () => { const a = $('#amt') || $('#famt'); a.value = /^\s*[-−]/.test(a.value) ? a.value.replace(/^\s*[-−]\s*/, '') : '-' + a.value.trim(); a.id === 'amt' ? (fitAmt(), limHint()) : (markNeg(a), shareHint()); a.focus(); },
   savetx: saveTx,
   deltx: async () => { const x = DB.get(form.id); const f = DB.get(x.fix), u = await change({ del: [x.id], put: f?.auto ? [{ id: `skip-${x.fixm || x.date.slice(0, 7)}-${f.id}`, t: 'skip', ...(x.demo ? { demo: true } : {}) }] : [] }); closeSheet(); render(); undoToast(T('{0} gelöscht', refName(x)), u); },
-  chart: v => { ui.chart = v; localStorage.setItem('chart', v); render(); },
+  chart: v => { ui.chart = v; STORE.setItem('chart', v); render(); },
   moreopen: () => { ui.allOpen = true; render(); },
   fixadd: async v => { const u = await change({ put: [fixTx(openItem(v), ui.month)] }); render(); undoToast(T('Eingetragen'), u); },
   fixall: async () => { const l = openAll(ui.month).filter(f => f.amount != null && !f.auto); if (!await ask(T('Alle eintragen?'), T('{0}. Alles mit dem üblichen Betrag.', l.map(refName).join(', ')), T('{0} Buchungen eintragen', l.length))) return; const u = await change({ put: l.map(f => fixTx(f, ui.month)) }); render(); undoToast(T('Alle eingetragen'), u); },
   fixskip: async v => { const u = await change({ put: [{ id: `skip-${ui.month}-${v}`, t: 'skip', ...(openItem(v).demo ? { demo: true } : {}) }] }); render(); undoToast(T('Für diesen Monat ausgelassen'), u); },
   fixopen: v => { const f = openItem(v), { id, ...x } = fixTx(f, ui.month); if (f.every) x.plan = true; if (f.amount == null) x.date = today(); openForm(x); },
-  cardfold: k => { SHUT.has(k) ? SHUT.delete(k) : SHUT.add(k); localStorage.setItem('shut', [...SHUT].join()); render(); },
+  cardfold: k => { SHUT.has(k) ? SHUT.delete(k) : SHUT.add(k); STORE.setItem('shut', [...SHUT].join()); render(); },
   freeinfo: () => { ui.freeOpen = !ui.freeOpen; render(); },
   sortmode: v => { sorting = !sorting; TITLE[v] ? manage(v) : openCat(v); },
   move: async (v, el) => {
@@ -667,17 +682,22 @@ document.addEventListener('change', e => {
   if (e.target.id === 'hideon') planAct.hide();
   if (e.target.dataset.home) { const c = homeCfg(), k = e.target.dataset.home; c.off = e.target.checked ? c.off.filter(x => x !== k) : [...c.off, k]; saveHome(c).catch(console.error); }
   if (e.target.id === 'fpaytext' || e.target.id === 'fnewsub') return;
+  if (e.target.id === 'modeask') Mode.setAsk(e.target.checked);
   if (e.target.id === 'introon') Intro.set(e.target.checked);
   if (e.target.dataset.cmp) { ui.cmp[+e.target.dataset.cmp] = e.target.value; render(); }
   if (e.target.id === 'file' && e.target.files[0]) { importData(e.target.files[0]).catch(() => toast(T('Das Backup konnte nicht geladen werden.'))); e.target.value = ''; }
 });
 /* Bleibt die App über Nacht offen, zeigt sie beim Zurückkehren den neuen Tag und nach dem Monatswechsel den neuen Monat. */
 let seen = today();
-document.addEventListener('visibilitychange', () => { if (!document.hidden && seen !== today()) { if (ui.month === seen.slice(0, 7)) ui.month = thisMonth(); seen = today(); bookAuto().then(l => { if ($('#sheet').hidden) render(); if (l.length) toast(autoText(l)); return celebrate(); }).catch(console.error); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !asking && seen !== today()) { if (ui.month === seen.slice(0, 7)) ui.month = thisMonth(); seen = today(); bookAuto().then(l => { if ($('#sheet').hidden) render(); if (l.length) toast(autoText(l)); return celebrate(); }).catch(console.error); } });
 
 /* Automatisch Gebuchtes kann ein Ziel erreichen; der Hamster wartet, bis die Start-Animation vorbei ist. */
 function greet(n = 0) { if (!$('#intro').hidden && n < 40) return setTimeout(greet, 250, n + 1); DB.dirty = true; celebrate().catch(console.error); }
-DB.open().then(async () => { if (!CHOSEN) return render(); if (DB.get('meta-start')) { await syncLang(); const put = missingItems([...DB.items.values()]); if (put.length) await DB.write({ put }); const l = await bookAuto(); if (l.length) toast(autoText(l)); } render(); greet(); }).catch(() => { $('#main').innerHTML = `<div class="empty">${T('Der Speicher auf diesem Gerät ist nicht verfügbar. Bitte schließe die App und öffne sie erneut.')}</div>`; $('#nav').hidden = true; });
+const boot = () => DB.open().then(async () => {
+  if (FILL) await DB.write({ clear: true }); if (!CHOSEN) return render();
+  if (MODE === 'demo' && !DB.get('meta-start')) await begin(testItems());
+  if (DB.get('meta-start')) { await syncLang(); const put = missingItems([...DB.items.values()]); if (put.length) await DB.write({ put }); const l = await bookAuto(); if (l.length) toast(autoText(l)); } render(); greet(); }).catch(() => { $('#main').innerHTML = `<div class="empty">${T('Der Speicher auf diesem Gerät ist nicht verfügbar. Bitte schließe die App und öffne sie erneut.')}</div>`; $('#nav').hidden = true; });
+asking ? render() : boot();
 if ('serviceWorker' in navigator && (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1' || location.search === '?sw')) {
   let had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; });

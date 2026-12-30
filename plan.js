@@ -224,7 +224,7 @@ const planAct = {
   tag: v => { ui.tag = ui.tag === v ? null : v; render(); }, edittag: () => tagSheet(ui.tag),
   savetag: async () => { const n = $('#tgn').value.trim(); if (!n) return err(T('Bitte gib einen Namen ein.')); const t = allTags().find(x => x !== edit.tag && x.toLowerCase() === n.toLowerCase()) || n; await DB.write({ put: retag(edit.tag, t) }); ui.tag = t; closeSheet(); render(); },
   deltag: async () => { const u = await change({ put: retag(edit.tag, null) }); ui.tag = null; closeSheet(); render(); undoToast(T('Schlagwort entfernt, die Buchungen bleiben'), u); },
-  hide: () => { HIDE = !HIDE; localStorage.setItem('hide', HIDE ? 'on' : 'off'); render(); },
+  hide: () => { HIDE = !HIDE; STORE.setItem('hide', HIDE ? 'on' : 'off'); render(); },
   homecfg: homeSheet, termopen: () => { grabFix(); edit.termOpen = true; drawFix(); },
   review: reviewSheet, reviewdone: async v => { if (!(DB.get('meta-review')?.month >= v)) await DB.write({ put: [{ id: 'meta-review', t: 'meta', month: v }] }); closeSheet(); render(); },
   eicon: v => { edit.icon = v; $('#icos').innerHTML = iconPick(); },

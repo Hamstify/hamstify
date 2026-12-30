@@ -4,7 +4,7 @@
 const SUMS = [10000, 50000, 100000, 250000, 500000, 1000000, 2500000, 5000000, 10000000];
 const WEEKS = [4, 12, 26, 52, 104, 208], PLUS = [3, 6, 12, 24, 36];
 const pose = (n, c = '') => `<img src="hamster-${n}.webp" alt="" class="${c}">`;
-const cheer = { on: () => localStorage.getItem('hamster') !== 'off', set: v => localStorage.setItem('hamster', v ? 'on' : 'off') };
+const cheer = { on: () => STORE.getItem('hamster') !== 'off', set: v => STORE.setItem('hamster', v ? 'on' : 'off') };
 const monday = d => addDays(d, -((new Date(d + 'T12:00').getDay() + 6) % 7));
 /* Kennzahlen über alle Monate in einem Durchgang */
 function pantry() {

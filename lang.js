@@ -2,11 +2,31 @@
 /* Sprachen der App. Neue Sprache: hier eintragen und in TEXT eine Liste „deutscher Text: Übersetzung“ ergänzen.
    Fehlt eine Übersetzung, erscheint der deutsche Text. {0}, {1} … sind Platzhalter für Werte. */
 const LANGS = { de: { name: 'Deutsch', loc: 'de-DE', dec: ',' }, en: { name: 'English', loc: 'en-GB', dec: '.' } };
-const CHOSEN = Object.hasOwn(LANGS, localStorage.getItem('lang')) ? localStorage.getItem('lang') : null;
+const CHOSEN = Object.hasOwn(LANGS, STORE.getItem('lang')) ? STORE.getItem('lang') : null;
 const LANG = CHOSEN || 'de', LOC = LANGS[LANG].loc, DEC = LANGS[LANG].dec;
 document.documentElement.lang = LANG;
 const TEXT = {
   en: {
+    "Womit möchtest du starten?": "What would you like to open?",
+    "Mein Haushaltsbuch": "My budget",
+    "Deine echten Daten": "Your real data",
+    "Ausprobieren": "Try it out",
+    "Testmodus": "Test mode",
+    "Alles ist schon mit erfundenen Zahlen ausgefüllt.": "Everything is already filled in with made-up numbers.",
+    "Testlauf fortsetzen": "Continue test run",
+    "Mach dort weiter, wo du aufgehört hast.": "Pick up where you left off.",
+    "Testlauf von null": "Test run from scratch",
+    "Wie beim allerersten Öffnen, ganz ohne Daten.": "Like opening the app for the very first time, with no data.",
+    "Tests laufen getrennt. Deine echten Daten bleiben dabei unverändert.": "Tests run separately. Your real data stays unchanged.",
+    "Auswahl beim Start": "Ask when opening",
+    "Fragt bei jedem Öffnen, ob du testen möchtest.": "Asks every time you open the app whether you want to test.",
+    "Beenden": "Exit",
+    "Dieses Backup stammt aus dem Testmodus. Es würde deine echten Daten ersetzen.": "This backup is from test mode. It would replace your real data.",
+    "Neues Fahrrad": "New bike",
+    "Kopfhörer": "Headphones",
+    "Kamera": "Camera",
+    "Städtereise": "City trip",
+    "Skiurlaub": "Ski holiday",
     "Andere": "Other",
     "Ans Kündigen erinnern": "Remind me to cancel",
     "Bester Sparmonat: {0}": "Best savings month: {0}",
