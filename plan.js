@@ -125,7 +125,7 @@ const LOOK = {
   target: [T('Sparziel'), () => tgRow()],
   soon: [T('Fixkosten in 30 Tagen'), () => soonRow()], pot: [T('Urlaubskasse und Events'), m => potRow(m)],
 };
-const HOME = { stand: [T('Wo du stehst')], chart: [T('Ausgaben im Überblick')], ...LOOK };
+const HOME = { chart: [T('Ausgaben im Überblick')], ...LOOK };
 function homeCfg() { const h = DB.get('meta-home'); return { off: (Array.isArray(h?.off) ? h.off : []).filter(k => Object.hasOwn(HOME, k)) }; }
 function homeSheet() {
   const { off } = homeCfg();

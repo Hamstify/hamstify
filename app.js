@@ -100,25 +100,32 @@ function txDays(list) {
 }
 
 /* ---------- Bereiche ---------- */
-/* Kopfkarte: im laufenden Monat zählt, was noch frei ist; davor und danach der Überschuss. */
-function heroCard(m) {
-  const now = m === thisMonth(), s = stats(m), f = now ? freeMoney() : null, line = (l, v, sign = '−') => v ? `<div class="between sub"><span>${l}</span><span class="num">${sign} ${e0(v)}</span></div>` : '';
-  const text = !f ? mName(m) : f.free < 0 ? T('So viel liegst du über deinem Plan.') : f.days > 1 ? T('Etwa {0} pro Tag, noch {1} Tage', e0(f.free / f.days), f.days) : T('Heute ist der letzte Tag des Monats.');
-  const calc = f && ui.freeOpen ? `<div class="calc"><div class="between sub"><span>${f.guess ? T('Einnahmen laut Ziel') : T('Einnahmen, auch noch erwartete')}</span><span class="num">${m0(f.income)}</span></div>${line(T('Schon ausgegeben'), f.out)}${line(T('Schon gespart und zurückgelegt'), f.put)}${line(T('Steht noch an'), f.due)}${line(T('Fehlt bis zum Monatsziel'), f.goal)}<div class="between"><span>${T('Noch frei')}</span><b class="num">${m0(f.free)}</b></div></div>` : '';
-  return `<section class="card hero"><button class="ham" data-act="feats" aria-label="${T('Erfolge')}">${pose(mood(m, f))}</button><div class="top">${f ? T('Noch frei bis Monatsende') : now ? T('Bisheriger Überschuss') : T('Überschuss')}</div><div class="row"><div class="big">${m0(f ? f.free : s.left)}</div></div><div class="sub hint">${text}</div>${f ? `<button class="how between" data-act="freeinfo" aria-expanded="${!!ui.freeOpen}"><span>${T('So wird gerechnet')}</span><span class="chev cv${ui.freeOpen ? ' up' : ''}">›</span></button>` : ''}${calc}</section>`;
+/* Dein Monat: ein Balken fürs ganze Einkommen und vier Zahlen. Ein Tipp klappt eine Zahl auf, die anderen rücken darunter zusammen. */
+const flow = l => `<div class="flow" aria-hidden="true">${l.filter(x => x[1] > 0).map(([c, v]) => `<i class="${c}" style="flex-grow:${v}"></i>`).join('')}</div>`;
+const dtIn = ([, l, v, info, dot]) => `<span class="lb">${dot ? `<i class="dot ${dot}"></i>` : ''}${l}</span><b class="num${dot === 'free' ? v < 0 ? ' bad' : v > 0 ? ' good' : '' : ''}">${m0(v)}</b><span class="sub">${info}</span>`;
+function dashCard(m) {
+  const now = m === thisMonth(), s = stats(m), f = now ? freeMoney() : null, p = shiftMonth(m, -1), c = now ? stats(upTo(m)) : s, o = m > thisMonth() || !s.n ? { n: 0 } : stats(now ? upTo(p) : p), g = goalFor(m) || {};
+  const mon = mDate(p).toLocaleDateString(LOC, { month: 'short' }), due = f ? openFixes(m).filter(x => x.type === 'out') : [], wait = f ? openFixes(m).filter(x => x.type === 'in').reduce((a, x) => a + x.amount, 0) : 0;
+  const diff = (k, up) => { const d = c[k] - o[k]; return !o.n ? '' : Math.abs(d) < 50 ? T('wie im {0}', mon) : T('{0} zum {1}', `<span class="num ${(d > 0) === up ? 'good' : 'bad'}">${d > 0 ? '▲' : '▼'} ${e0(Math.abs(d))}</span>`, mon); };
+  const free = f ? f.free : s.left, per = !f ? diff('left', true) : f.free < 0 ? T('über deinem Plan') : f.days > 1 ? T('etwa {0} pro Tag', e0(f.free / f.days)) : T('für heute');
+  const cells = [['in', T('Einnahmen'), s.in, diff('in', true)], ['out', T('Ausgaben'), s.out, diff('out', false), 'out'], ['save', T('Gespart'), s.save, g.save ? s.save >= g.save ? T('Ziel erreicht') : T('Ziel: {0}', e0(g.save)) : diff('save', true), 'put'], ['free', f ? T('Noch frei') : T('Überschuss'), free, per, 'free']];
+  const row = (l, v, sign = '') => v ? `<div class="between"><span class="sub cut">${l}</span><span class="num">${sign}${m0(v)}</span></div>` : '', link = (act, v, l) => `<button class="link" data-act="${act}" data-v="${v}">${l} ›</button>`;
+  const names = (by, l) => l.filter(x => by[x.id]).sort((a, b) => by[b.id] - by[a.id]).map(x => row(esc(x.name), by[x.id])).join('');
+  const lims = goalRows(m).filter(r => r.cat), held = lims.filter(r => r.ist <= r.goal).length, until = now && o.n && today() !== dayIn(m, 31) ? `<div class="sub fine">${T('Verglichen wird jeweils bis zum {0}. des Monats.', +upTo(m)[1].slice(8))}</div>` : '';
+  const more = {
+    in: () => names(s.src, DB.all('src')) + row(T('Kommt noch'), wait) + (g.income ? row(T('Ziel'), g.income) : '') + until + link('gotx', 'in', T('Buchungen')),
+    out: () => row(T('Feste Kosten'), s.fix) + row(T('Variable Kosten'), s.var) + row(T('Davon gegönnt'), s.want) + (lims.length ? `<div class="sub">${T('{0} von {1} Limits eingehalten', held, lims.length)}</div>` : '') + until + link('gotx', 'out', T('Buchungen')),
+    save: () => names(s.sub, subsOf(saveCat().id).filter(x => !x.pot)) + row(T('Für Urlaub zurückgelegt'), s.pot) + (rate(s) ? `<div class="sub">${T('{0} % deiner Einnahmen', rate(s))}</div>` : '') + link('tab', 'save', T('Sparen')),
+    free: () => row(f?.guess ? T('Einnahmen laut Ziel') : T('Einnahmen'), f ? f.income - wait : s.in) + row(T('Kommt noch'), wait) + row(T('Ausgaben'), s.out, '− ') + row(T('Gespart'), s.save, '− ') + row(T('Urlaubskasse'), s.pot, '− ') + (f ? row(T('Steht noch an'), f.due, '− ') + row(T('Bis zum Sparziel'), f.goal, '− ') : ''),
+  };
+  const tileOf = x => { const on = x[0] === ui.dash, b = `<button class="dz" data-act="dash" data-v="${x[0]}" aria-expanded="${on}">${dtIn(x)}</button>`, ham = on && cheer.on(); return on ? `<div class="dopen${ham ? ' mith' : ''}"><div class="dbox">${b}<div class="dd">${more[x[0]]() || `<div class="sub">${T('Noch nichts eingetragen.')}</div>`}</div></div>${ham ? peek() : ''}</div>` : b; };
+  const line = (act, v, dot, l, info, val, cls = '') => `<button class="dl2" data-act="${act}" data-v="${v}"><i class="dot ${dot}"></i><span class="grow">${l}${info ? ` <span class="sub">${info}</span>` : ''}</span><b class="num ${cls}">${m0(val)}</b><span class="chev">›</span></button>`;
+  const lines = (f?.due ? line('tab', 'fix', 'due', T('Steht noch an'), T(due.length === 1 ? '1 Zahlung' : '{0} Zahlungen', due.length), f.due) : '') + (f?.goal ? line('tab', 'save', 'goal', T('Bis zum Sparziel'), '', f.goal) : '')
+    + lims.filter(r => r.ist > r.goal).sort((a, b) => a.diff - b.diff).slice(0, 2).map(r => line('goals', '', 'over', T('{0} über dem Limit', esc(r.name)), '', -r.diff, 'bad')).join('');
+  return `<section class="card dash"><div class="between"><h2>${T('Dein Monat')}</h2><span class="sub">${f || now ? leftDays() : m > thisMonth() ? T('noch nicht begonnen') : ''}</span></div>${flow([['out', s.out], ['due', f?.due || 0], ['put', s.put], ['goal', f?.goal || 0], ['free', free]])}<div class="dts${ui.dash ? ' has' : ''}">${cells.map(tileOf).join('')}</div>${lines}</section>`;
 }
+const leftDays = () => { const [y, k] = thisMonth().split('-').map(Number), n = new Date(y, k, 0).getDate() - new Date().getDate() + 1; return n > 1 ? T('noch {0} Tage', n) : T('letzter Tag'); };
 const potLine = s => s.pot ? `<div class="sub" style="margin-top:10px">${T(s.pot > 0 ? 'Dazu {0} für Urlaub zurückgelegt' : '{0} aus der Urlaubskasse entnommen', e0(Math.abs(s.pot)))}</div>` : '';
-/* Wo du stehst: drei Zeilen mit Ziel (links) und Abstand zum Vormonat (rechts). Der laufende Monat wird nur bis zum heutigen Tag verglichen. */
-function standCard(m) {
-  const s = stats(m), fut = m > thisMonth();
-  const p = shiftMonth(m, -1), run = m === thisMonth(), c = run ? stats(upTo(m)) : s, o = fut || !s.n ? { n: 0 } : stats(run ? upTo(p) : p), g = goalFor(m) || {}, old = mDate(p).toLocaleDateString(LOC, { month: 'long' });
-  const d = c.in - c.out - (o.in - o.out), lims = goalRows(m).filter(r => r.cat), held = lims.filter(r => r.ist <= r.goal).length, pct = rate(s), used = s.in > 0 && s.out > 0 ? Math.round(s.out / s.in * 100) : null;
-  const diff = (k, up) => { const v = c[k] - o[k]; return !o.n ? '' : Math.abs(v) < 50 ? `<span class="sub">${T('wie im Vormonat')}</span>` : `<span class="dl num ${(v > 0) === up ? 'good' : 'bad'}">${v > 0 ? '▲' : '▼'} ${e0(Math.abs(v))}</span>`; };
-  const goal = (ist, z) => !z ? '' : ist >= z ? T('Ziel erreicht') : T('noch {0} bis zum Ziel', e0(z - ist));
-  const row = (act, v, l, k, up, info, bar) => `<button class="li st" data-act="${act}" data-v="${v}"><span class="grow"><span class="between"><b>${l}</b><b class="num">${m0(s[k])}</b></span>${info || diff(k, up) ? `<span class="between"><span class="sub">${info}</span>${diff(k, up)}</span>` : ''}${bar ? `<div class="bar"><i class="${s[k] >= bar ? 'ok' : 'on'}" style="width:${Math.min(100, Math.max(0, s[k] / bar * 100))}%"></i></div>` : ''}</span></button>`;
-  const head = fut ? T('Dieser Monat hat noch nicht begonnen.') : !s.n ? T('In diesem Monat ist noch nichts eingetragen.') : !o.n ? T('Ab dem zweiten Monat siehst du hier, ob du besser dastehst.') : Math.abs(d) < 500 ? T('Genauso viel übrig wie im {0}', old) : T(d > 0 ? '{0} mehr übrig als im {1}' : '{0} weniger übrig als im {1}', `<b class="num ${d > 0 ? 'good' : 'bad'}">${e0(Math.abs(d))}</b>`, old);
-  return `<section class="card stand"><h2>${T('Wo du stehst')}</h2><p class="${o.n ? 'lead' : 'sub'}">${head}</p>${row('gotx', 'in', T('Einnahmen'), 'in', true, goal(s.in, g.income))}${row('gotx', 'out', T('Ausgaben'), 'out', false, lims.length ? T('{0} von {1} Limits eingehalten', held, lims.length) : used ? T('{0} % deiner Einnahmen', used) : '')}${row('tab', 'save', T('Gespart'), 'save', true, [pct && T('{0} % Sparquote', pct), goal(s.save, g.save)].filter(Boolean).join(' · '), g.save)}${run && o.n && today() !== dayIn(m, 31) ? `<div class="sub fine">${T('Verglichen wird jeweils bis zum {0}. des Monats.', +upTo(m)[1].slice(8))}</div>` : ''}${run ? '' : potLine(s)}</section>`;
-}
 /* Beendete, aber nicht abgeschlossene Events: Ihre Ausgaben sind noch nicht mit der Urlaubskasse verrechnet. */
 const overCards = () => openEvents().filter(e => e.to < today()).map(e => { const n = evPays(e.id).length; return `<section class="card note row"><span class="grow"><b>${T('„{0}“ ist vorbei', esc(e.name))}</b><div class="sub">${n ? T('Schließe es ab, damit {0} verrechnet werden.', e0(evSum(e.id))) : T('Trage die Ausgaben ein oder lösche es.')}</div></span><button class="btn small" data-act="event" data-v="${esc(e.id)}">${T('Ansehen')}</button></section>`; });
 /* Die ersten Schritte, bis Einnahme, feste Kosten und eine erste Ausgabe da sind */
@@ -143,7 +150,7 @@ function vHome() {
   const m = ui.month, hasDemo = [...DB.items.values()].some(i => i.demo), { off } = homeCfg(), now = m === thisMonth(), start = now && !hasDemo && MODE !== 'tour' ? setupCard() : '';
   const needB = !hasDemo && DB.get('meta-backup')?.month !== thisMonth() && DB.all('tx').some(x => x.date < thisMonth());
   return monthBar() + (hasDemo ? `<section class="card note row"><span class="grow"><b>${T('Das sind Beispieldaten')}</b><div class="sub">${T('Alle Beträge sind erfunden.')}</div></span><button class="btn small" data-act="cleardemo">${T('Selbst starten')}</button></section>` : '')
-    + heroCard(m) + start + (now && MODE !== 'tour' ? notices(needB) : '') + (off.includes('stand') ? '' : standCard(m))
+    + dashCard(m) + start + (now && MODE !== 'tour' ? notices(needB) : '')
     + (off.includes('chart') ? '' : breakdown(m, true)) + lookCard(m, off)
     + `<button class="link mid" data-act="homecfg">${T('Übersicht anpassen')}</button>`;
 }
@@ -596,7 +603,12 @@ const act = {
   deltx: async () => { const x = DB.get(form.id); const f = DB.get(x.fix), u = await change({ del: [x.id], put: f?.auto ? [{ id: `skip-${x.fixm || x.date.slice(0, 7)}-${f.id}`, t: 'skip', ...(x.demo ? { demo: true } : {}) }] : [] }); closeSheet(); render(); undoToast(T('{0} gelöscht', refName(x)), u); },
   chart: v => { ui.chart = v; STORE.setItem('chart', v); render(); },
   gotx: v => { ui.tab = 'tx'; ui.filt = v; ui.q = ''; render(true); },
-  freeinfo: () => { ui.freeOpen = !ui.freeOpen; render(); },
+  /* Beim Zuklappen huscht der Hamster erst hinter die Kante zurück. */
+  dash: v => {
+    const h = $('.peek'), go = () => { ui.dash = ui.dash === v ? null : v; peekNew = !!ui.dash; render(); peekNew = false; };
+    if (!h) return go();
+    if (!h.classList.contains('weg')) { h.classList.add('weg'); setTimeout(() => { if (h.isConnected) go(); }, 170); }
+  },
   sortmode: v => { sorting = !sorting; TITLE[v] ? manage(v) : openCat(v); },
   move: async (v, el) => {
     const i = DB.get(v), l = siblings(i), a = l.findIndex(x => x.id === v), b = a + +el.dataset.d; if (!l[b]) return;

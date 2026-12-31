@@ -4,6 +4,11 @@
 const SUMS = [10000, 50000, 100000, 250000, 500000, 1000000, 2500000, 5000000, 10000000];
 const WEEKS = [4, 12, 26, 52, 104, 208], PLUS = [3, 6, 12, 24, 36];
 const pose = (n, c = '') => `<img src="hamster-${n}.webp" alt="" class="${c}">`;
+/* Der Hamster lugt um die Kante des offenen Kästchens. Die Augäpfel im Bild sind leer, die Pupillen liegen beweglich darüber:
+   je 2 Sekunden zu dir und zur Zahl. Die Pfade sind die Umrisse der Augäpfel. */
+const EYES = [['a', 289, 285, 'M305 223C315 223 327 225 335 229C343 233 350 239 355 245C360 251 362 257 363 265C363 273 362 283 359 293C356 302 351 312 345 320C339 328 332 335 325 340C318 345 311 347 305 348C299 350 294 350 288 349C281 348 272 346 265 343C258 340 252 336 245 331C238 326 230 317 225 311C220 305 216 301 215 295C214 289 216 284 219 278C221 271 227 264 233 258C238 251 245 244 253 239C260 234 269 229 278 226C286 223 295 222 305 223Z'], ['b', 564, 422, 'M558 347C565 347 575 349 583 353C590 356 599 363 605 370C611 377 616 384 620 393C624 401 626 410 628 420C629 430 629 440 628 450C626 460 623 470 620 478C617 485 612 490 608 493C603 495 599 495 593 495C586 495 578 492 570 490C562 488 551 485 543 482C534 478 527 473 520 468C513 462 507 455 503 448C498 440 496 433 495 425C494 418 494 410 496 403C498 395 501 388 505 381C509 374 515 366 520 361C525 356 531 352 538 350C544 348 550 346 558 347Z']];
+let peekNew = false;
+const peek = () => `<svg class="peek${peekNew ? ' neu' : ''}" viewBox="0 0 896 1281" aria-hidden="true"><defs>${EYES.map(([k, , , d]) => `<clipPath id="eye${k}"><path d="${d}"/></clipPath>`).join('')}</defs><image href="hamster-lugt.webp" width="896" height="1281"/>${EYES.map(([k, x, y, d]) => `<g clip-path="url(#eye${k})"><g class="pup"><circle cx="${x}" cy="${y}" r="50" fill="#4a2511"/><circle cx="${x}" cy="${y}" r="38" fill="#0b0808"/><circle cx="${x + 16}" cy="${y - 18}" r="11" fill="#fff"/></g><path class="lid" d="${d}"/></g>`).join('')}</svg>`;
 const cheer = { on: () => STORE.getItem('hamster') !== 'off', set: v => STORE.setItem('hamster', v ? 'on' : 'off') };
 const monday = d => addDays(d, -((new Date(d + 'T12:00').getDay() + 6) % 7));
 /* Kennzahlen über alle Monate in einem Durchgang */
@@ -83,5 +88,3 @@ function featSheet(all) {
     ${show.length < old.length ? `<button class="link featmore" data-act="featall">${T('{0} weitere anzeigen', old.length - show.length)}</button>` : ''}`);
 }
 function featAll() { const y = $('.panel').scrollTop; featSheet(true); $('.panel').style.animation = 'none'; $('.panel').scrollTop = y; }
-/* Der Hamster auf der Kopfkarte schaut je nach Lage anders, aber nie vorwurfsvoll. */
-function mood(m, f) { const s = stats(m), g = goalFor(m)?.save; return g && s.save >= g ? 'vorrat' : m < thisMonth() ? s.left > 0 ? 'jubel' : 'notiz' : f?.free < 0 ? 'notiz' : 'winkt'; }

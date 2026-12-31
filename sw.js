@@ -1,6 +1,6 @@
 /* Bei jeder Änderung an der App die Versionsnummer erhöhen. */
-const V = 'haushaltsbuch-v31';
-const FILES = ['./', 'index.html', 'app.css', 'mode.js', 'wordmark.js', 'intro.js', 'intro.mp4', 'lang.js', 'data.js', 'icons.js', 'excel.js', 'plan.js', 'hamster.js', 'target.js', 'tour.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'hamster-jubel.webp', 'hamster-vorrat.webp', 'hamster-koffer.webp', 'hamster-winkt.webp', 'hamster-notiz.webp', 'hamster-ziel1.webp', 'hamster-ziel2.webp', 'hamster-ziel3.webp', 'hamster-ziel4.webp', 'hamster-ziel5.webp', 'hamster-ziel6.webp'];
+const V = 'haushaltsbuch-v32';
+const FILES = ['./', 'index.html', 'app.css', 'mode.js', 'wordmark.js', 'intro.js', 'intro.mp4', 'lang.js', 'data.js', 'icons.js', 'excel.js', 'plan.js', 'hamster.js', 'target.js', 'tour.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'hamster-jubel.webp', 'hamster-vorrat.webp', 'hamster-koffer.webp', 'hamster-winkt.webp', 'hamster-notiz.webp', 'hamster-lugt.webp', 'hamster-ziel1.webp', 'hamster-ziel2.webp', 'hamster-ziel3.webp', 'hamster-ziel4.webp', 'hamster-ziel5.webp', 'hamster-ziel6.webp'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('haushaltsbuch-') && n !== V).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('message', e => { if (e.data === 'update') self.skipWaiting(); });
