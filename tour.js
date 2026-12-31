@@ -23,7 +23,7 @@ document.addEventListener('scroll', e => { if (!e.target.classList?.contains('ob
 /* ---------- Übung ---------- */
 /* Der Vormonat und ein Sparziel sind schon da, damit Vergleich und Hamster etwas zu zeigen haben. */
 function tourItems() {
-  const p = shiftMonth(thisMonth(), -1), d = p + '-01', tx = (n, type, ref, amount) => ({ id: 'tour-' + n, t: 'tx', type, ref, amount, date: d, note: '', pay: null, need: null, at: n });
+  const p = shiftMonth(thisMonth(), -1), d = p + '-01', tx = (n, type, ref, amount) => ({ id: 'tour-' + n, t: 'tx', type, ref, amount, date: d, note: '', need: null, at: n });
   return [tx(1, 'in', 'src-0', 200000), tx(2, 'out', 'sub-0-0', 70000), tx(3, 'out', 'sub-1-0', 24000), tx(4, 'out', 'sub-4-0', 9000),
     { id: 'tour-sub', t: 'sub', cat: 'cat-save', name: T('Neues Fahrrad'), kind: 'save', icon: 'star', sug: false, order: 20 }, { id: 'tour-ziel', t: 'target', ref: 'tour-sub', goal: 30000, months: 6, from: today(), start: 9000 }];
 }

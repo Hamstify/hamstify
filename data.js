@@ -54,7 +54,7 @@ const DEFAULT_CATS = [
   ['Sonstiges', [['Kleidung & Shopping', 'var'], ['Geschenke', 'var'], ['Verschiedenes', 'var']]],
 ];
 const DEFAULT_EVCATS = ['Unterkunft', 'Essen & Trinken', 'Anreise & Transport', 'Eintritt & Tickets', 'Aktivitäten', 'Einkäufe', 'Weiteres'];
-const DEFAULT_SRC = ['Gehalt', 'Einkünfte aus Selbstständigkeit', 'Sonstige'], DEFAULT_PAY = ['Karte', 'Bar', 'PayPal', 'Überweisung'];
+const DEFAULT_SRC = ['Gehalt', 'Einkünfte aus Selbstständigkeit', 'Sonstige'];
 const DEMO_WORDS = ['Wocheneinkauf', 'Supermarkt', 'Markt', 'Ticket', 'Taxi', 'Pizza', 'Mittagessen', 'Abend mit Freunden', 'Kino', 'Konzert', 'Geburtstag', 'Italien', 'Ferienwohnung', 'Zug', 'Restaurants', 'Museum', 'Ostsee', 'Hotel', 'Bahn', 'Bootstour', 'Wochenendtrip', 'Zugtickets', 'Abendessen', 'Umzug', 'Möbel', 'Transporter'];
 const evcatItems = () => DEFAULT_EVCATS.map((name, i) => ({ id: 'evc-' + i, t: 'evcat', name: T(name), color: i + 1, order: i }));
 function defaultItems() {
@@ -66,16 +66,15 @@ function defaultItems() {
   });
   out.push({ id: 'cat-save', t: 'cat', name: T('Sparen'), color: 0, order: 99, save: true });
   DEFAULT_SRC.forEach((name, i) => out.push({ id: 'src-' + i, t: 'src', name: T(name), order: i, ...(i === 2 ? { other: true } : {}) }));
-  DEFAULT_PAY.forEach((name, i) => out.push({ id: 'pay-' + i, t: 'pay', name: T(name), order: i, misc: i > 1 }));
   return out;
 }
 /* Gleicht die mitgelieferten Namen an die gewählte Sprache an. Selbst vergebene Namen bleiben unverändert. */
 async function syncLang() {
   const from = DB.get('meta-lang')?.lang || 'de'; if (from === LANG && DB.get('meta-lang')) return;
-  const names = ['Sparen', ...DEFAULT_CATS.flatMap(([c, l]) => [c, ...l.map(s => s[0])]), ...DEFAULT_EVCATS, ...DEFAULT_SRC, ...DEFAULT_PAY], back = new Map([...DEMO_WORDS, ...names].map(k => [trIn(from, k), k])), to = n => back.has(n) ? T(back.get(n)) : n;
+  const names = ['Sparen', ...DEFAULT_CATS.flatMap(([c, l]) => [c, ...l.map(s => s[0])]), ...DEFAULT_EVCATS, ...DEFAULT_SRC], back = new Map([...DEMO_WORDS, ...names].map(k => [trIn(from, k), k])), to = n => back.has(n) ? T(back.get(n)) : n;
   const put = [{ id: 'meta-lang', t: 'meta', lang: LANG }];
   for (const i of DB.items.values()) {
-    const own = ['cat', 'sub', 'src', 'pay', 'evcat'].includes(i.t) && (/^(cat|sub|src|pay|evc)-[\d-]+$/.test(i.id) || i.pot || i.other || i.save), n = { ...i };
+    const own = ['cat', 'sub', 'src', 'evcat'].includes(i.t) && (/^(cat|sub|src|evc)-[\d-]+$/.test(i.id) || i.pot || i.other || i.save), n = { ...i };
     if (own || i.demo && i.t === 'event') n.name = to(i.name);
     if (i.demo && i.note) n.note = to(i.note);
     if (n.name !== i.name || n.note !== i.note) put.push(n);
@@ -110,8 +109,6 @@ function missingItems(items) {
     const s = of('src').find(s => s.id === 'src-2') || of('src').find(s => /^sonstige/i.test(s.name));
     put.push(s ? { ...s, other: true, arch: false, name: s.name === 'Sonstige Einnahmen' ? T('Sonstige') : s.name } : { id: uid(), t: 'src', name: T('Sonstige'), order: 99, other: true });
   }
-  /* Zahlungsarten: Karte und Bar stehen fest, alles andere liegt unter „Sonstige“ */
-  of('pay').filter(i => i.misc === undefined).forEach(i => put.push({ ...i, misc: !['pay-0', 'pay-1'].includes(i.id) }));
   /* Schlagwörter gibt es seit v27 nicht mehr; vorhandene wandern in die Notiz, damit nichts verloren geht. */
   of('tx').filter(x => x.tags).forEach(({ tags, ...x }) => put.push({ ...x, note: [x.note, ...tags.filter(t => !(x.note || '').toLowerCase().includes(t.toLowerCase()))].filter(Boolean).join(', ') }));
   /* Nie benutzte Unterkategorien aus der Grundausstattung sind nur noch Vorschläge */
@@ -137,8 +134,8 @@ function demoItems() {
     ['out', id(6, 'Handy'), 2000, 8], ['out', id(6, 'Fitnessstudio'), 3000, 1], ['out', id(6, 'Streaming'), 1300, 12],
     ['in', 'src-0', 260000, 1],
     ['out', id(0, 'Rundfunkbeitrag'), 5508, 15, { iv: 3, anchor: start }],
-    ['out', id(2, 'Kfz-Versicherung'), 54000, 4, { iv: 12, anchor: shiftMonth(thisMonth(), -10), spread: true, sf: start }],
-  ].map(([type, ref, amount, day, more], i) => ({ id: 'demo-fix-' + i, t: 'fix', type, ref, amount, day, pay: type === 'out' ? 'pay-3' : null, from: start, auto: true, demo: true, ...more }));
+    ['out', id(2, 'Kfz-Versicherung'), 54000, 4, { iv: 12, anchor: shiftMonth(thisMonth(), -10) }],
+  ].map(([type, ref, amount, day, more], i) => ({ id: 'demo-fix-' + i, t: 'fix', type, ref, amount, day, from: start, auto: true, demo: true, ...more }));
   Object.assign(fixes[6], { term: addMonths(addDays(now, 12), 1), notice: 'm1', renew: 12 }); Object.assign(fixes[7], { term: addDays(now, 170), notice: 'm1', renew: 1 });
   out.push(...fixes);
   const vars = [
@@ -152,22 +149,22 @@ function demoItems() {
   ];
   let n = 0;
   for (let m = start; m <= now.slice(0, 7); m = shiftMonth(m, 1)) {
-    const add = o => { if (o.date <= now) out.push({ id: 'demo-tx-' + n++, t: 'tx', note: '', pay: 'pay-0', need: null, demo: true, ...o }); };
-    fixes.filter(f => fixDue(f, m)).forEach(f => { add({ type: f.type, ref: f.ref, amount: f.amount, date: dayIn(m, f.day), pay: f.pay, fix: f.id, fixm: m, auto: true }); });
+    const add = o => { if (o.date <= now) out.push({ id: 'demo-tx-' + n++, t: 'tx', note: '', need: null, demo: true, ...o }); };
+    fixes.filter(f => fixDue(f, m)).forEach(f => { add({ type: f.type, ref: f.ref, amount: f.amount, date: dayIn(m, f.day), fix: f.id, fixm: m, auto: true }); });
     vars.forEach(([ref, cnt, lo, hi, need, notes]) => {
       const k = Math.floor(cnt) + (rnd() < cnt % 1 ? 1 : 0);
-      for (let i = 0; i < k; i++) add({ type: 'out', ref, amount: Math.round((lo + rnd() * (hi - lo)) / 10) * 10, need, note: T(notes[Math.floor(rnd() * notes.length)]), pay: 'pay-' + Math.floor(rnd() * 3), date: dayIn(m, 1 + Math.floor(rnd() * 28)) });
+      for (let i = 0; i < k; i++) add({ type: 'out', ref, amount: Math.round((lo + rnd() * (hi - lo)) / 10) * 10, need, note: T(notes[Math.floor(rnd() * notes.length)]), date: dayIn(m, 1 + Math.floor(rnd() * 28)) });
     });
-    if (m.endsWith('-06') || m.endsWith('-11')) add({ type: 'out', ref: id(5, 'Tagesgeld'), amount: m.endsWith('-06') ? 60000 : 20000, pay: null, date: dayIn(m, 20) });
-    if (rnd() < .4) add({ type: 'in', ref: 'src-1', amount: Math.round(rnd() * 60000) - 10000, pay: null, date: dayIn(m, 15) });
+    if (m.endsWith('-06') || m.endsWith('-11')) add({ type: 'out', ref: id(5, 'Tagesgeld'), amount: m.endsWith('-06') ? 60000 : 20000, date: dayIn(m, 20) });
+    if (rnd() < .4) add({ type: 'in', ref: 'src-1', amount: Math.round(rnd() * 60000) - 10000, date: dayIn(m, 15) });
   }
   const mv = shiftMonth(now.slice(0, 7), -4);
-  [[id(0, 'Einrichtung'), 24900, 6, 'Möbel'], [id(7, 'Verschiedenes'), 8900, 9, 'Transporter'], [id(0, 'Einrichtung'), 11900, 14, 'Möbel']].forEach(([ref, amount, d, note]) => out.push({ id: 'demo-tx-' + n++, t: 'tx', type: 'out', ref, amount, date: dayIn(mv, d), note: T(note), pay: 'pay-0', need: 'need', demo: true }));
+  [[id(0, 'Einrichtung'), 24900, 6, 'Möbel'], [id(7, 'Verschiedenes'), 8900, 9, 'Transporter'], [id(0, 'Einrichtung'), 11900, 14, 'Möbel']].forEach(([ref, amount, d, note]) => out.push({ id: 'demo-tx-' + n++, t: 'tx', type: 'out', ref, amount, date: dayIn(mv, d), note: T(note), need: 'need', demo: true }));
   out.push({ id: 'pot', t: 'pot', start: 30000, demo: true });
   const rel = k => { const d = new Date(); d.setDate(d.getDate() + k); return isoDay(d); }, y = +now.slice(0, 4);
   const trip = (k, name, from, to, budget, closed, pays) => {
     out.push({ id: 'demo-ev-' + k, t: 'event', name: T(name), from, to, budget, closed: closed ? { date: to, covered: pays.reduce((a, p) => a + p[1], 0) } : null, demo: true });
-    pays.forEach(([c, amount, date, note], i) => out.push({ id: `demo-ev-${k}-${i}`, t: 'evtx', ev: 'demo-ev-' + k, ref: 'evc-' + c, amount, date, note: T(note), pay: 'pay-0', demo: true }));
+    pays.forEach(([c, amount, date, note], i) => out.push({ id: `demo-ev-${k}-${i}`, t: 'evtx', ev: 'demo-ev-' + k, ref: 'evc-' + c, amount, date, note: T(note), demo: true }));
   };
   trip(1, 'Italien', `${y - 1}-07-12`, `${y - 1}-07-20`, 120000, true, [[0, 52000, `${y - 1}-07-12`, 'Ferienwohnung'], [2, 21000, `${y - 1}-07-12`, 'Zug'], [1, 23500, `${y - 1}-07-16`, 'Restaurants'], [3, 4800, `${y - 1}-07-17`, 'Museum']]);
   if (now > `${y}-06-14`) trip(2, 'Ostsee', `${y}-06-08`, `${y}-06-14`, 80000, true, [[0, 38000, `${y}-06-08`, 'Hotel'], [1, 17400, `${y}-06-11`, ''], [2, 6200, `${y}-06-08`, 'Bahn'], [4, 5500, `${y}-06-12`, 'Bootstour']]);
@@ -179,10 +176,10 @@ function demoItems() {
 /* Testmodus: Beispieldaten plus alles, was sonst erst mit der Zeit entsteht. Ohne Kennzeichen, damit sich die App wie im Alltag verhält. */
 function testItems() {
   const now = today(), m0 = thisMonth(), out = demoItems(), goal = (k, name, icon, g, i) => out.push({ id: 'test-sub-' + k, t: 'sub', cat: 'cat-save', name: T(name), kind: 'save', icon, order: 20 + i, sug: false }, { id: 'test-ziel-' + k, t: 'target', ref: 'test-sub-' + k, ...g });
-  const put = (id, ref, amount, date, more) => date <= now && out.push({ id, t: 'tx', type: 'out', ref, amount, date, note: '', pay: null, need: null, at: 1, ...more });
+  const put = (id, ref, amount, date, more) => date <= now && out.push({ id, t: 'tx', type: 'out', ref, amount, date, note: '', need: null, at: 1, ...more });
   const from = dayIn(shiftMonth(m0, -5), 1);
   goal('rad', 'Neues Fahrrad', 'star', { goal: 120000, months: 9, from, start: 10000 }, 1);
-  out.push({ id: 'test-fix-rad', t: 'fix', type: 'out', ref: 'test-sub-rad', amount: 12000, day: 1, pay: null, from: from.slice(0, 7), auto: true });
+  out.push({ id: 'test-fix-rad', t: 'fix', type: 'out', ref: 'test-sub-rad', amount: 12000, day: 1, from: from.slice(0, 7), auto: true });
   for (let m = from.slice(0, 7); m <= m0; m = shiftMonth(m, 1)) put('test-rad-' + m, 'test-sub-rad', 12000, dayIn(m, 1), { fix: 'test-fix-rad', fixm: m, auto: true });
   goal('ohr', 'Kopfhörer', 'music', { goal: 20000, months: 12, from: dayIn(shiftMonth(m0, -2), 1), start: 5000 }, 2);
   put('test-ohr-1', 'test-sub-ohr', 8000, dayIn(shiftMonth(m0, -2), 10)); put('test-ohr-2', 'test-sub-ohr', 6000, dayIn(shiftMonth(m0, -1), 10));
@@ -190,8 +187,8 @@ function testItems() {
   put('test-cam-1', 'test-sub-cam', 15000, dayIn(shiftMonth(m0, -7), 5)); put('test-cam-2', 'test-sub-cam', 15000, dayIn(shiftMonth(m0, -4), 5));
   const trip = (k, name, a, b, budget) => out.push({ id: 'test-ev-' + k, t: 'event', name: T(name), from: addDays(now, a), to: addDays(now, b), budget, closed: null });
   trip('stadt', 'Städtereise', -12, -9, 30000); trip('ski', 'Skiurlaub', 40, 46, 90000);
-  [[0, 14900, -12, 'Hotel'], [1, 6350, -11, 'Restaurants'], [3, 2400, -10, 'Museum']].forEach(([c, amount, d, note], i) => out.push({ id: 'test-evtx-' + i, t: 'evtx', ev: 'test-ev-stadt', ref: 'evc-' + c, amount, date: addDays(now, d), note: T(note), pay: 'pay-0' }));
-  put('test-heute', 'sub-1-0', 2340, now, { note: T('Supermarkt'), pay: 'pay-0', need: 'need' });
+  [[0, 14900, -12, 'Hotel'], [1, 6350, -11, 'Restaurants'], [3, 2400, -10, 'Museum']].forEach(([c, amount, d, note], i) => out.push({ id: 'test-evtx-' + i, t: 'evtx', ev: 'test-ev-stadt', ref: 'evc-' + c, amount, date: addDays(now, d), note: T(note) }));
+  put('test-heute', 'sub-1-0', 2340, now, { note: T('Supermarkt'), need: 'need' });
   out.push({ id: 'meta-home', t: 'meta', v: 21, off: [] });
   return out.map(({ demo, ...i }) => i);
 }
@@ -266,10 +263,9 @@ function goalRows(m) {
   });
   return rows;
 }
-/* ---------- Verträge: Rhythmus, Kündigung, Rücklage ----------
+/* ---------- Verträge: Rhythmus, Kündigung ----------
    iv = Abstand in Monaten (fehlt = jeden Monat), anchor = ein Monat, in dem gezahlt wird,
-   term = Vertragsende, notice = Kündigungsfrist, renew = Verlängerung in Monaten (0 = endet dann),
-   spread = Betrag auf die Monate verteilt einplanen, sf = ab diesem Monat. */
+   term = Vertragsende, notice = Kündigungsfrist, renew = Verlängerung in Monaten (0 = endet dann). */
 const IVS = [1, 2, 3, 6, 12], NOTICE = ['w2', 'w4', 'w6', 'm1', 'm2', 'm3', 'm6'];
 const monthsTo = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + +b.slice(5, 7) - +a.slice(5, 7);
 const addMonths = (d, n) => dayIn(shiftMonth(d.slice(0, 7), n), +d.slice(8));
@@ -290,33 +286,12 @@ function nextDue(f) {
   for (let i = 0; i < 26; i++, m = shiftMonth(m, 1)) if (fixDue(f, m) && dayIn(m, f.day) >= today() && !doneFix(f, m)) return dayIn(m, f.day);
   return null;
 }
-/* Monatlicher Anteil einer verteilten Zahlung. Kommt die erste Zahlung bald, verteilt sie sich auf die Monate bis dahin. */
-function shareOf(f, m) {
-  if (!f.spread || !(f.iv > 1) || m < f.sf) return 0;
-  let due = m; for (let i = 0; i <= 24 && !(due >= f.from && monthsTo(f.anchor || f.from, due) % f.iv === 0); i++) due = shiftMonth(due, 1);
-  if (ended(f, dayIn(due, f.day))) return 0;
-  const first = shiftMonth(due, 1 - f.iv), a = first > f.sf ? first : f.sf;
-  return Math.round(f.amount / (monthsTo(a, due) + 1));
-}
 const perMonth = f => f.amount / (f.iv || 1);
 const contracts = () => DB.all('fix').filter(f => !retired(DB.get(f.ref)));
-/* Rücklage im Monat m: later = für spätere Zahlungen, back = was für die jetzige Zahlung schon zurückliegt */
-function reserve(m) {
-  let later = 0, back = 0;
-  for (const f of contracts()) {
-    const share = f.type === 'out' && shareOf(f, m); if (!share) continue;
-    if (!fixDue(f, m)) { later += share; continue; }
-    if (DB.get(`skip-${m}-${f.id}`)) continue;
-    const paid = DB.all('tx').filter(x => x.fix === f.id && (x.fixm || x.date.slice(0, 7)) === m).reduce((a, x) => a + x.amount, 0);
-    back += (paid || f.amount) - share;
-  }
-  return { later, back };
-}
-/* Was im Monat m noch kommt, nach Datum. Der laufende Monat enthält auch erkannte Ausgaben mit festem Betrag. */
+/* Was im Monat m noch kommt, nach Datum. */
 function upcoming(m) {
   const now = thisMonth(); if (m < now) return [];
   const l = fixesFor(m).map(f => ({ id: f.id, type: f.type, ref: f.ref, what: f.what, note: f.note, amount: f.amount, date: dayIn(m, f.day) }));
-  if (m === now) learned(m).filter(f => f.amount != null).forEach(f => l.push({ id: f.id, type: 'out', ref: f.ref, amount: f.amount, date: dayIn(m, f.day), guess: true }));
   return l.filter(x => x.date > today()).sort((a, b) => a.date.localeCompare(b.date));
 }
 /* Kündigungen, an die in den nächsten 30 Tagen zu denken ist */
@@ -337,60 +312,28 @@ function dueAuto() {
   const out = [], now = thisMonth(), auto = DB.all('fix').filter(f => f.auto); if (!auto.length) return out;
   for (let m = auto.reduce((a, f) => f.from < a ? f.from : a, now); m <= now; m = shiftMonth(m, 1))
     for (const f of openFixes(m)) if (f.auto && dayIn(m, f.day) <= today())
-      out.push({ id: `auto-${f.id}-${m}`, t: 'tx', type: f.type, ref: f.ref, amount: f.amount, date: dayIn(m, f.day), note: f.note || '', pay: f.pay || null, need: f.type === 'out' ? f.need ?? habit(f.ref).need : null, fix: f.id, fixm: m, auto: true, at: Date.now(), ...(f.what ? { what: f.what } : {}), ...(f.demo ? { demo: true } : {}) });
+      out.push({ id: `auto-${f.id}-${m}`, t: 'tx', type: f.type, ref: f.ref, amount: f.amount, date: dayIn(m, f.day), note: f.note || '', need: f.type === 'out' ? f.need ?? habit(f.ref) : null, fix: f.id, fixm: m, auto: true, at: Date.now(), ...(f.what ? { what: f.what } : {}), ...(f.demo ? { demo: true } : {}) });
   return out;
 }
 const retired = r => !r || !!r.arch || !!DB.get(r.cat)?.arch;
-/* Nach einem geschafften Sparziel wird nicht weiter ans Einzahlen erinnert. */
-const overGoal = ref => { const l = DB.all('target').filter(t => t.ref === ref); return l.length > 0 && l.every(t => t.done); };
-/* Wer eine Vorlage löscht, will sie nicht gleich wieder vorgeschlagen bekommen: Ältere Buchungen zählen dann nicht mehr als Muster. */
-const mute = ref => ({ id: 'mute-' + ref, t: 'skip', month: thisMonth() });
-/* Liest aus früheren Buchungen, welche Ausgaben im laufenden Monat m wieder anstehen.
-   Nur Unterkategorien ohne Buchung in m und ohne eigene Vorlage. every = Abstand in Monaten,
-   amount = null, wenn die Beträge schwanken oder mehrmals im Monat gebucht wird (dann gibt avg die übliche Monatssumme an). */
-function learned(m, all) {
-  if (m !== thisMonth()) return [];
-  const by = {}, busy = new Set(DB.all('fix').map(f => f.ref));
-  DB.all('tx').forEach(x => {
-    if (x.type !== 'out' || x.ev) return;
-    const k = x.date.slice(0, 7); if (k === m && !all) busy.add(x.ref);
-    if (k < m && x.amount > 0 && !(k <= DB.get('mute-' + x.ref)?.month)) ((by[x.ref] ||= {})[k] ||= []).push(x);
-  });
-  const out = [];
-  for (const ref in by) {
-    const sub = DB.get(ref), had = by[ref], id = 'auto-' + ref;
-    if (retired(sub) || overGoal(ref) || busy.has(ref) || !all && DB.get(`skip-${m}-${id}`)) continue;
-    const at = n => !!had[shiftMonth(m, -n)], gap = (a, b) => { for (let i = a + 1; i < b; i++) if (at(i)) return false; return true; };
-    let every = 0;
-    if ([1, 2, 3, 4].filter(at).length >= 3 || sub.kind !== 'var' && at(1) && at(2)) every = 1;
-    else every = [2, 3, 6].find(n => at(n) && at(2 * n) && gap(0, n) && gap(n, 2 * n)) || (sub.kind === 'fix' && at(12) && gap(0, 12) ? 12 : 0);
-    if (!every) continue;
-    const ms = Object.keys(had).sort().slice(-3), sums = ms.map(k => had[k].reduce((a, x) => a + x.amount, 0)), last = had[ms.at(-1)].at(-1);
-    const same = ms.every(k => had[k].length === 1) && Math.max(...sums) - Math.min(...sums) <= Math.max(...sums) * .1;
-    out.push({ id, ref, type: 'out', every, day: +last.date.slice(8), pay: last.pay, amount: same ? last.amount : null, avg: Math.round(sums.reduce((a, b) => a + b, 0) / sums.length), last: ms.at(-1), ...(last.demo ? { demo: true } : {}) });
-  }
-  return out;
-}
-/* Alles für „Noch einzutragen“: feste Beträge nach Tag, danach die schwankenden nach Höhe */
-const openAll = m => [...openFixes(m), ...learned(m)].sort((a, b) => (a.amount == null) - (b.amount == null) || (a.amount == null ? b.avg - a.avg : a.day - b.day));
 /* „Noch frei“ im laufenden Monat: Einnahmen minus Ausgaben, minus alles mit festem Betrag, das noch ansteht,
    minus das, was bis zum Monatsziel noch fehlt. Einnahmen: gebucht plus noch erwartete Vorlagen, sonst das Einnahmenziel. */
 function freeMoney() {
-  const m = thisMonth(), s = stats(m), open = openAll(m).filter(f => f.amount != null), g = goalFor(m) || {}, sum = l => l.reduce((a, f) => a + f.amount, 0);
+  const m = thisMonth(), s = stats(m), open = openFixes(m), g = goalFor(m) || {}, sum = l => l.reduce((a, f) => a + f.amount, 0);
   const booked = s.in + sum(open.filter(f => f.type === 'in')), income = booked || g.income || 0; if (income <= 0) return null;
   const outs = open.filter(f => f.type === 'out'), due = sum(outs), put = s.save + sum(outs.filter(f => isSave(f.ref) && !DB.get(f.ref).pot));
-  const goal = Math.max(0, (g.save || 0) - put), [y, k] = m.split('-').map(Number), days = new Date(y, k, 0).getDate() - new Date().getDate() + 1, { later, back } = reserve(m);
-  return { income, guess: !booked, out: s.out, put: s.put, due, goal, days, later, back, free: income - s.out - s.put - due - goal - later + back };
+  const goal = Math.max(0, (g.save || 0) - put), [y, k] = m.split('-').map(Number), days = new Date(y, k, 0).getDate() - new Date().getDate() + 1;
+  return { income, guess: !booked, out: s.out, put: s.put, due, goal, days, free: income - s.out - s.put - due - goal };
 }
 /* Für faire Vergleiche: derselbe Abschnitt eines Zeitraums, bis zum heutigen Tag im Monat bzw. im Jahr */
 function upTo(p) {
   const t = today(), d = +t.slice(8), end = dayIn(thisMonth(), 31) === t;
   return p.length === 7 ? [p + '-01', dayIn(p, end ? 31 : d)] : [p + '-01-01', dayIn(p + t.slice(4, 7), end ? 31 : d)];
 }
-/* Zuletzt genutzte Zahlungsart und Einordnung einer Unterkategorie */
+/* Letzte Einordnung einer Unterkategorie: notwendig oder gegönnt */
 function habit(ref) {
   const x = DB.all('tx').filter(x => x.type === 'out' && x.ref === ref && !x.ev && x.amount > 0).sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0))[0];
-  return { pay: x?.pay && !DB.get(x.pay)?.arch ? x.pay : null, need: x?.need || null };
+  return x?.need || null;
 }
 /* Von Hand erfasste Ausgaben, die sich in den letzten 90 Tagen wiederholen, mit dem zuletzt gezahlten Betrag */
 function quick() {

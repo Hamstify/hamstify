@@ -81,7 +81,7 @@ const goalAct = {
   tgmon: v => { ui.tg.other = !v; if (v) ui.tg.months = +v; tgDraw(); if (!v) $('#tgmonths').select(); },
   tgedit: v => { const t = DB.get(v); ui.tg = { id: v, name: tgName(t), goal: inp(t.goal), have: t.start ? inp(t.start) : '', months: t.months, from: t.from, other: !TGM.some(x => x[0] === t.months) }; if (ui.tab === 'save') render(); sheet(T('Sparziel bearbeiten'), `<div id="tgf">${tgBody()}</div>`); },
   tgfeed: v => openForm({ type: 'save', plan: true, date: today(), ref: DB.get(v).ref }),
-  tgauto: v => { const t = DB.get(v), n = Math.max(1, Math.round(tgDays(t) / 30.44)); editFix({ id: uid(), t: 'fix', type: 'save', ref: t.ref, amount: Math.max(100, Math.ceil((t.goal - tgSum(t)) / n / 100) * 100), day: 1, pay: null, from: thisMonth() }); },
+  tgauto: v => { const t = DB.get(v), n = Math.max(1, Math.round(tgDays(t) / 30.44)); editFix({ id: uid(), t: 'fix', type: 'save', ref: t.ref, amount: Math.max(100, Math.ceil((t.goal - tgSum(t)) / n / 100) * 100), day: 1, from: thisMonth() }); },
   tgmore: async v => { const t = DB.get(v), far = addDays(today(), 85); let months = t.months; while (tgEnd({ ...t, months }) < far) months++; const u = await change({ put: [{ ...t, months }] }); render(); undoToast(T('Verlängert bis {0}', dLong(tgEnd({ ...t, months }))), u); },
   tgstop: async v => { const u = await change({ put: [{ ...DB.get(v), done: today(), early: true }] }); render(); undoToast(T('Abgeschlossen. Dein Gespartes bleibt dir.'), u); },
   tgbye: () => burstBye(),
