@@ -65,17 +65,18 @@ function breakdown(period, short) {
   }
   const total = parts.reduce((a, p) => a + p.val, 0), max = Math.max(1, ...parts.map(p => p.val));
   const all = [...parts].sort((a, b) => b.val - a.val), vis = short && !cat && !ui.catAll ? all.filter((p, i) => i < 4) : all;
-  const list = vis.map(p => `<button class="li" data-act="${p.act}" data-v="${esc(p.id)}">${tile(p.icon, p.color)}<span class="grow"><span class="lb">${esc(p.label)}${p.lim != null ? limPill({ ist: p.val, goal: p.lim }) : ''}</span><div class="bar"><i style="width:${Math.max(0, p.val / max * 100)}%;background:${p.color}"></i></div></span><b class="num">${m0(p.val)}</b><span class="chev">›</span></button>`).join('');
+  const list = vis.map(p => `<button class="li" data-act="${p.act}" data-v="${esc(p.id)}">${tile(p.icon, p.color)}<span class="grow"><span class="lb">${esc(p.label)}${p.lim != null ? limPill({ ist: p.val, goal: p.lim }, period >= thisMonth()) : ''}</span><div class="bar"><i style="width:${Math.max(0, p.val / max * 100)}%;background:${p.color}"></i></div></span><b class="num">${m0(p.val)}</b><span class="chev">›</span></button>`).join('');
   return `<section class="card wo"><div class="between" style="min-height:44px">${back}<h2 class="grow">${cat ? esc(cat.name) : T('Wohin dein Geld geht')}</h2><div class="span" role="group" aria-label="${T('Darstellung')}">${Object.entries(CHART).map(([v, [l, i]]) => `<button data-act="chart" data-v="${v}" aria-label="${l}" aria-pressed="${v === ui.chart}"><span>${i}</span></button>`).join('')}</div></div>
     ${ui.chart === 'pct' ? shares(parts, title) : donut(parts, title, total) + `<div>${list}</div>${vis.length < all.length ? `<button class="link" data-act="catall">${T('{0} weitere anzeigen', all.length - vis.length)}</button>` : ''}`}</section>`;
 }
-const ST = { star: ['ok', T('übertroffen')], ok: ['ok', T('erfüllt')], near: ['near', T('knapp verfehlt')], bad: ['bad', T('verfehlt')], run: ['off', T('läuft noch')], on: ['ok', T('im Rahmen')] };
+/* Volles Grün mit Haken nur für Geschafftes, helles Grau für alles, was noch läuft. */
+const ST = { star: ['done', T('übertroffen')], ok: ['done', T('erfüllt')], near: ['near', T('knapp verfehlt')], bad: ['bad', T('verfehlt')], run: ['off', T('läuft noch')], on: ['on', T('planmäßig')] };
 function goalList(m, limits = true) {
-  const col = { star: '--st-ok', ok: '--st-ok', near: '--st-near', bad: '--st-bad', run: '--accent', on: '--st-ok' };
+  const col = { star: '--st-ok', ok: '--st-ok', near: '--st-near', bad: '--st-bad', run: '--st-on', on: '--st-on' };
   return goalRows(m).filter(g => limits || !g.cat).map(g => {
     const d = Math.abs(g.diff), t = d < 100 ? e2(d) : e0(d), txt = g.min ? (g.diff > 0 ? T('{0} mehr', t) : g.diff ? T('{0} fehlen', t) : T('genau erreicht')) : T(g.diff >= 0 ? '{0} übrig' : '{0} drüber', t);
     const w = g.goal ? Math.min(100, Math.max(0, g.ist / g.goal * 100)) : g.ist > 0 ? 100 : 0;
-    return `<div class="li">${g.cat ? tile(iconOf(g.cat), colOf(g.cat)) : tile(g.name === T('Sparen') ? 'coins' : 'wallet', 'var(--accent)')}<span class="grow"><span class="between"><b>${esc(g.name)}</b><span class="pill ${ST[g.st][0]}">${ST[g.st][1]}</span></span><span class="between sub"><span>${T(g.min ? '{0} von mind. {1}' : '{0} von max. {1}', m0(g.ist), e0(g.goal))}</span><span>${txt}</span></span><div class="bar"><i style="width:${w}%;background:var(${col[g.st]})"></i></div></span></div>`;
+    return `<div class="li">${g.cat ? tile(iconOf(g.cat), colOf(g.cat)) : tile(g.name === T('Sparen') ? 'coins' : 'wallet', 'var(--accent)')}<span class="grow"><span class="between"><b>${esc(g.name)}</b><span class="pill ${ST[g.st][0]}">${ST[g.st][0] === 'done' ? glyph('check') : ''}${ST[g.st][1]}</span></span><span class="between sub"><span>${T(g.min ? '{0} von mind. {1}' : '{0} von max. {1}', m0(g.ist), e0(g.goal))}</span><span>${txt}</span></span><div class="bar"><i style="width:${w}%;background:var(${col[g.st]})"></i></div></span></div>`;
   }).join('');
 }
 const refName = x => { const r = DB.get(x.ref); return x.what ? x.what : r ? r.name : T('Unbekannt'); };
@@ -109,13 +110,13 @@ function heroCard(m) {
 const potLine = s => s.pot ? `<div class="sub" style="margin-top:10px">${T(s.pot > 0 ? 'Dazu {0} für Urlaub zurückgelegt' : '{0} aus der Urlaubskasse entnommen', e0(Math.abs(s.pot)))}</div>` : '';
 /* Wo du stehst: drei Zeilen mit Ziel (links) und Abstand zum Vormonat (rechts). Der laufende Monat wird nur bis zum heutigen Tag verglichen. */
 function standCard(m) {
-  const s = stats(m); if (m > thisMonth() || !s.n) return '';
-  const p = shiftMonth(m, -1), run = m === thisMonth(), c = run ? stats(upTo(m)) : s, o = stats(run ? upTo(p) : p), g = goalFor(m) || {}, old = mDate(p).toLocaleDateString(LOC, { month: 'long' });
+  const s = stats(m), fut = m > thisMonth();
+  const p = shiftMonth(m, -1), run = m === thisMonth(), c = run ? stats(upTo(m)) : s, o = fut || !s.n ? { n: 0 } : stats(run ? upTo(p) : p), g = goalFor(m) || {}, old = mDate(p).toLocaleDateString(LOC, { month: 'long' });
   const d = c.in - c.out - (o.in - o.out), lims = goalRows(m).filter(r => r.cat), held = lims.filter(r => r.ist <= r.goal).length, pct = rate(s), used = s.in > 0 && s.out > 0 ? Math.round(s.out / s.in * 100) : null;
   const diff = (k, up) => { const v = c[k] - o[k]; return !o.n ? '' : Math.abs(v) < 50 ? `<span class="sub">${T('wie im Vormonat')}</span>` : `<span class="dl num ${(v > 0) === up ? 'good' : 'bad'}">${v > 0 ? '▲' : '▼'} ${e0(Math.abs(v))}</span>`; };
   const goal = (ist, z) => !z ? '' : ist >= z ? T('Ziel erreicht') : T('noch {0} bis zum Ziel', e0(z - ist));
-  const row = (act, v, l, k, up, info, bar) => `<button class="li st" data-act="${act}" data-v="${v}"><span class="grow"><span class="between"><b>${l}</b><b class="num">${m0(s[k])}</b></span><span class="between"><span class="sub">${info}</span>${diff(k, up)}</span>${bar ? `<div class="bar"><i class="ok" style="width:${Math.min(100, Math.max(0, s[k] / bar * 100))}%"></i></div>` : ''}</span></button>`;
-  const head = !o.n ? T('Ab dem zweiten Monat siehst du hier, ob du besser dastehst.') : Math.abs(d) < 500 ? T('Genauso viel übrig wie im {0}', old) : T(d > 0 ? '{0} mehr übrig als im {1}' : '{0} weniger übrig als im {1}', `<b class="num ${d > 0 ? 'good' : 'bad'}">${e0(Math.abs(d))}</b>`, old);
+  const row = (act, v, l, k, up, info, bar) => `<button class="li st" data-act="${act}" data-v="${v}"><span class="grow"><span class="between"><b>${l}</b><b class="num">${m0(s[k])}</b></span>${info || diff(k, up) ? `<span class="between"><span class="sub">${info}</span>${diff(k, up)}</span>` : ''}${bar ? `<div class="bar"><i class="${s[k] >= bar ? 'ok' : 'on'}" style="width:${Math.min(100, Math.max(0, s[k] / bar * 100))}%"></i></div>` : ''}</span></button>`;
+  const head = fut ? T('Dieser Monat hat noch nicht begonnen.') : !s.n ? T('In diesem Monat ist noch nichts eingetragen.') : !o.n ? T('Ab dem zweiten Monat siehst du hier, ob du besser dastehst.') : Math.abs(d) < 500 ? T('Genauso viel übrig wie im {0}', old) : T(d > 0 ? '{0} mehr übrig als im {1}' : '{0} weniger übrig als im {1}', `<b class="num ${d > 0 ? 'good' : 'bad'}">${e0(Math.abs(d))}</b>`, old);
   return `<section class="card stand"><h2>${T('Wo du stehst')}</h2><p class="${o.n ? 'lead' : 'sub'}">${head}</p>${row('gotx', 'in', T('Einnahmen'), 'in', true, goal(s.in, g.income))}${row('gotx', 'out', T('Ausgaben'), 'out', false, lims.length ? T('{0} von {1} Limits eingehalten', held, lims.length) : used ? T('{0} % deiner Einnahmen', used) : '')}${row('tab', 'save', T('Gespart'), 'save', true, [pct && T('{0} % Sparquote', pct), goal(s.save, g.save)].filter(Boolean).join(' · '), g.save)}${run && o.n && today() !== dayIn(m, 31) ? `<div class="sub fine">${T('Verglichen wird jeweils bis zum {0}. des Monats.', +upTo(m)[1].slice(8))}</div>` : ''}${run ? '' : potLine(s)}</section>`;
 }
 /* Beendete, aber nicht abgeschlossene Events: Ihre Ausgaben sind noch nicht mit der Urlaubskasse verrechnet. */
@@ -146,18 +147,19 @@ function vHome() {
   const needB = !hasDemo && DB.get('meta-backup')?.month !== thisMonth() && DB.all('tx').some(x => x.date < thisMonth());
   return monthBar() + (hasDemo ? `<section class="card note row"><span class="grow"><b>${T('Das sind Beispieldaten')}</b><div class="sub">${T('Alle Beträge sind erfunden.')}</div></span><button class="btn small" data-act="cleardemo">${T('Selbst starten')}</button></section>` : '')
     + heroCard(m) + start + (now && MODE !== 'tour' ? notices(needB) : '') + (off.includes('stand') ? '' : standCard(m))
-    + (off.includes('chart') || start && !stats(m).out ? '' : breakdown(m, true)) + lookCard(m, off)
-    + (start ? '' : `<button class="link mid" data-act="homecfg">${T('Übersicht anpassen')}</button>`);
+    + (off.includes('chart') ? '' : breakdown(m, true)) + lookCard(m, off)
+    + `<button class="link mid" data-act="homecfg">${T('Übersicht anpassen')}</button>`;
 }
-/* Im Blick: je Thema eine Zeile, die zur passenden Seite führt. Ohne Inhalt oder ausgeblendet fehlt sie. */
+/* Im Blick: je Thema eine Zeile, die zur passenden Seite führt. Eingeschaltet ist sie immer da, ohne Inhalt mit einer 0. */
 const lookRow = (act, v, pic, name, sub, end) => `<button class="li" data-act="${act}" data-v="${v}">${pic}<span class="grow">${name}<div class="sub cut">${sub}</div></span><b class="num">${end}</b><span class="chev">›</span></button>`;
-/* Nur wenn im Monat m ein Event stattfindet, bezahlt oder abgeschlossen wurde */
+/* Darunter stehen Events, die im Monat m stattfinden, bezahlt oder abgeschlossen wurden */
 function potRow(m) {
   const list = DB.all('event').filter(e => e.from.slice(0, 7) <= m && e.to.slice(0, 7) >= m || e.closed?.date.startsWith(m) || evPays(e.id).some(x => x.date.startsWith(m))).sort((a, b) => a.from.localeCompare(b.from));
-  return list.length ? lookRow('tab', 'trips', tile('suitcase', 'var(--accent)'), T('Urlaubskasse'), list.map(e => esc(e.name)).join(' · '), m0(potBalance())) : '';
+  return lookRow('tab', 'trips', tile('suitcase', 'var(--accent)'), T('Urlaubskasse'), list.map(e => esc(e.name)).join(' · ') || T('Kein Event in diesem Monat'), m0(potBalance()));
 }
 function openRow(m) {
-  const n = openAll(m).filter(f => !f.auto).length; if (!n) return '';
+  const n = openAll(m).filter(f => !f.auto).length;
+  if (!n) return `<div class="li">${tile('check', 'var(--accent)')}<span class="grow">${T('Noch einzutragen')}<div class="sub cut">${T('Nichts offen')}</div></span><b class="num">0</b><span class="chev"></span></div>`;
   return `<button class="li" data-act="openfold" aria-expanded="${!!ui.openShow}">${tile('check', 'var(--accent)')}<span class="grow">${T('Noch einzutragen')}<div class="sub cut">${T('Kommt bei dir regelmäßig vor')}</div></span><b class="num">${n}</b><span class="chev cv${ui.openShow ? ' up' : ''}">›</span></button>${ui.openShow ? `<div class="fold">${openList(m)}</div>` : ''}`;
 }
 function lookCard(m, off) {
@@ -168,7 +170,7 @@ const backLink = () => `<button class="link" data-act="tab" data-v="${ui.from}">
 function vTrips() {
   const f = potFix(), cur = openEvents(), years = {}; closedEvents('').forEach(e => (years[e.closed.date.slice(0, 4)] ||= []).push(e));
   return `${backLink()}<h1>${T('Urlaub & Events')}</h1>
-    <section class="card hero"><div>${T('In der Urlaubskasse')}</div><div class="big">${m0(potBalance())}</div><div class="between" style="margin-top:12px"><span>${f ? T('{0} im Monat', e0(f.amount)) : T('Noch kein monatlicher Betrag')}</span><button class="btn small alt" data-act="potedit">${f ? T('Anpassen') : T('Einrichten')}</button></div></section>
+    <section class="card hero"><div>${T('In der Urlaubskasse')}</div><div class="big">${m0(potBalance())}</div>${potBalance() < 0 ? `<p class="sub" style="margin:4px 0 0">${T('Neue Einzahlungen gleichen das Minus zuerst aus.')}</p>` : ''}<div class="between" style="margin-top:12px"><span>${f ? T('{0} im Monat', e0(f.amount)) : T('Noch kein monatlicher Betrag')}</span><button class="btn small alt" data-act="potedit">${f ? T('Anpassen') : T('Einrichten')}</button></div></section>
     <section class="card"><h2>${T('Laufend und geplant')}</h2>${cur.map(evRow).join('') || `<p class="sub">${T('Lege für einen Urlaub oder Ausflug ein Event an. Seine Ausgaben zählen nicht in deinem Haushaltsbuch, sondern werden am Ende als eine Summe aus der Urlaubskasse bezahlt.')}</p>`}<button class="btn" data-act="newevent">${T('Neues Event')}</button></section>
     ${Object.entries(years).sort((a, b) => b[0].localeCompare(a[0])).map(([y, l]) => `<section class="card"><div class="between"><h2>${T('Archiv {0}', y)}</h2><b class="num">${m0(l.reduce((a, e) => a + evSum(e.id), 0))}</b></div>${l.map(e => `<button class="li" data-act="event" data-v="${esc(e.id)}">${tile('suitcase', 'var(--accent)')}<span class="grow">${esc(e.name)}<div class="sub">${mDate(e.closed.date).toLocaleDateString(LOC, { month: 'long' })} · ${evDates(e)}</div></span><b class="num">${m0(evSum(e.id))}</b><span class="chev">›</span></button>`).join('')}</section>`).join('')}`;
 }
@@ -183,6 +185,7 @@ function vEvent() {
     ${e.closed ? `<section class="card note"><b>${T('Abgeschlossen')}</b><div class="sub">${m0(sum)}: ${evPaid(e)}</div></section>` : ''}
     <section class="card">${pays.length ? donut(parts, T('Gesamt'), sum) : `<div class="empty">${T('Noch keine Ausgaben.')}<br>${T('Trage sie mit dem Plus ein.')}</div>`}
     ${e.budget ? `<div class="between sub"><span>${T('Budget {0}', e0(e.budget))}</span><b class="${left < 0 ? 'bad' : ''}">${T(left < 0 ? '{0} drüber' : '{0} übrig', e0(Math.abs(left)))}</b></div><div class="bar" style="margin-bottom:10px"><i style="width:${Math.min(100, Math.max(0, sum / e.budget * 100))}%;background:var(${left < 0 ? '--st-bad' : '--accent'})"></i></div>` : ''}
+    ${!e.closed && sum && fc == null ? `<div class="between sub" style="margin-bottom:10px"><span>${T('Danach in der Urlaubskasse')}</span><b>${m0(potBalance() - sum)}</b></div>` : ''}
     ${fc != null && fc !== false ? `<p class="sub">${T('Zu Beginn sind voraussichtlich {0} in der Urlaubskasse.', `<b>${m0(fc)}</b>`)} ${e.budget ? fc >= e.budget ? T('Das reicht für dein Budget.') : T('Für dein Budget fehlen noch {0}.', e0(e.budget - fc)) : ''}</p>` : ''}
     ${[...parts].sort((a, b) => b.val - a.val).map(p => `<button class="li" data-act="evcat" data-v="${esc(p.id)}" aria-pressed="${ui.evCat === p.id}">${tile(p.icon, p.color)}<span class="grow">${esc(p.label)}<div class="bar"><i style="width:${Math.max(0, p.val / max * 100)}%;background:${p.color}"></i></div></span><b class="num">${m0(p.val)}</b><span class="chev">${ui.evCat === p.id ? '✓' : '›'}</span></button>`).join('')}</section>
     ${e.closed ? '' : `<button class="btn" style="margin-bottom:14px" data-act="closeevent">${T('Event abschließen')}</button>`}
@@ -265,7 +268,7 @@ function vSet() {
     <span class="lab">${T('Anpassen')}</span><section class="card list">${fold('basket', 'lists', T('Kategorien und Listen'), ui.lists, `<div class="fold">${lists.join('')}</div>`)}${li('home', 'homecfg', '', T('Übersicht'))}${li('book', 'langs', '', T('Sprache'), flag(LANG) + LANGS[LANG].name)}${sw('paw', T('Hamster-Momente'), tog('cheeron', cheer.on()))}${sw('play', T('Start-Animation'), tog('introon', Intro.on()))}${li('help', 'tour', '', T('Einführung ansehen'))}${TEST ? '' : li('compass', 'modesheet', '', T('Testmodus'))}</section><input type="file" id="file" accept=".json,application/json" hidden>`;
 }
 /* Beim ersten Öffnen: Die Sprache steht noch nicht fest, deshalb ist diese Seite zweisprachig. */
-const vLang = () => `<div class="welcome"><img src="icon-192.png" alt=""><h1 style="margin-top:20px">Wähle deine Sprache<br><span class="sub" style="font-size:.7em">Choose your language</span></h1>${Object.entries(LANGS).map(([k, l]) => `<button class="btn alt" lang="${k}" data-act="setlang" data-v="${k}">${flag(k)}${l.name}</button>`).join('')}</div>`;
+const vLang = () => `<div class="welcome"><img src="icon-192.png" alt=""><h1 style="margin-top:20px">Wähle deine Sprache<br><span class="sub" style="font-size:.7em">Choose your language</span></h1>${Object.entries(LANGS).map(([k, l]) => `<button class="btn alt" lang="${k}" data-act="setlang" data-v="${k}">${flag(k)}${l.name}</button>`).join('')}${MODE === 'neu' ? `<button class="link mid" data-act="modeend">Testlauf beenden · End test run</button>` : ''}</div>`;
 const langSheet = () => sheet(T('Sprache'), `<div class="card list">${Object.entries(LANGS).map(([k, l]) => `<button class="li" lang="${k}" data-act="setlang" data-v="${k}" aria-pressed="${k === LANG}">${flag(k)}<span class="grow">${l.name}</span><span class="chev">${k === LANG ? '✓' : ''}</span></button>`).join('')}</div><p class="sub">${T('Eigene Namen und Notizen bleiben, wie du sie geschrieben hast.')}</p>`);
 /* Steht beim Öffnen vor der App, solange die Auswahl eingeschaltet ist. */
 let asking = Mode.ask();
@@ -275,12 +278,12 @@ const modeRows = () => modeRow('mode', 'demo', '<img src="hamster-ziel5.webp" al
   + modeRow('mode', 'neu', '<img src="hamster-ziel1.webp" alt="">', T('Testlauf von null'), T('Wie beim allerersten Öffnen, ganz ohne Daten.'));
 const vMode = () => `<div class="welcome modes"><h1>${T('Womit möchtest du starten?')}</h1>${modeRow('modereal', '', '<img src="icon-192.png" alt="" class="app">', T('Mein Haushaltsbuch'), T('Deine echten Daten'))}<span class="lab">${T('Ausprobieren')}</span>${modeRows()}<p class="sub">${T('Tests laufen getrennt. Deine echten Daten bleiben dabei unverändert.')}</p></div>`;
 const modeSheet = () => sheet(T('Testmodus'), `<p class="sub">${T('Tests laufen getrennt. Deine echten Daten bleiben dabei unverändert.')}</p>${modeRows()}<label class="set"><span class="grow"><b>${T('Auswahl beim Start')}</b><div class="sub">${T('Fragt bei jedem Öffnen, ob du testen möchtest.')}</div></span>${tog('modeask', localStorage.getItem('modeask') !== 'off')}</label>`);
-const testBar = () => { const b = $('#test'); b.hidden = !TEST; b.innerHTML = TEST ? `<span>${{ demo: T('Testmodus'), neu: T('Testlauf von null'), tour: T('Übung mit Beispielzahlen') }[MODE]}</span><button data-act="${MODE === 'tour' ? 'tourend' : 'modeend'}">${MODE === 'tour' ? T('Überspringen') : T('Beenden')}</button>` : ''; };
+/* Die grüne Leiste steht nur über der App selbst, nie über Sprachauswahl, Einführung oder Übung. */
+const testBar = ready => { const b = $('#test'), on = TEST && MODE !== 'tour' && ready; b.hidden = !on; document.documentElement.classList.toggle('test', on); b.innerHTML = on ? `<span>${MODE === 'demo' ? T('Testmodus') : T('Testlauf von null')}</span><button data-act="modeend">${T('Beenden')}</button>` : ''; };
 const ICON = { home: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M16 3.5A9 9 0 0 1 20.500 8H16z"/>', tx: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', rep: '<path d="M5 20v-7M12 20V4M19 20v-11"/>', set: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/>' };
 function render(top) {
-  testBar();
+  const ready = !!CHOSEN && !!DB.get('meta-start'); testBar(ready);
   if (asking) { $('#nav').hidden = true; $('#main').innerHTML = vMode(); return; }
-  const ready = !!CHOSEN && !!DB.get('meta-start');
   $('#nav').hidden = !ready;
   $('#main').innerHTML = ready ? ({ home: vHome, tx: vTx, rep: vRep, set: vSet, trips: vTrips, event: vEvent, fix: vFix, save: vSave })[ui.tab]() : CHOSEN ? vWelcome() : vLang();
   const b = (t, l) => `<button data-act="tab" data-v="${t}" ${ui.tab === t || t === ui.from && ['trips', 'event', 'fix', 'save'].includes(ui.tab) ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[t]}</svg>${l}</button>`;
@@ -503,14 +506,8 @@ async function saveEvent() {
 async function closeEvent() {
   const e = DB.get(ui.ev), p = closePlan(e);
   if (!evPays(e.id).length) return toast(T('Trage zuerst eine Ausgabe ein.'));
-  if (!await ask(T('„{0}“ abschließen?', e.name), p.extra ? T('Insgesamt {0}. Davon kommen {1} aus der Urlaubskasse. Der Rest von {2} zählt als normale Ausgabe im {3}.', e2(p.sum), e2(p.covered), e2(p.extra), mName(p.date.slice(0, 7))) : T('{0} werden aus der Urlaubskasse genommen. Danach sind noch {1} darin.', e2(p.sum), e2(potBalance() - p.covered)), T('Abschließen'))) return;
-  const put = [{ ...e, closed: { date: p.date, covered: p.covered } }];
-  if (p.extra) {
-    let s = DB.get('sub-4-2') || DB.all('sub').find(x => [ 'urlaub', T('Urlaub').toLowerCase() ].includes(x.name.toLowerCase()));
-    if (!s) put.push(s = { id: uid(), t: 'sub', cat: (live('cat').find(c => !c.save) || saveCat()).id, name: T('Urlaub'), kind: 'var', order: 99 });
-    else if (s.sug) put.push({ ...s, sug: false });
-    put.push({ id: uid(), t: 'tx', type: 'out', ref: s.id, amount: p.extra, date: p.date, note: T('{0}: Rest', e.name), pay: null, need: null, ev: e.id, at: Date.now(), ...(e.demo ? { demo: true } : {}) });
-  }
+  if (!await ask(T('„{0}“ abschließen?', e.name), T(p.rest < 0 ? '{0} werden aus der Urlaubskasse genommen. Danach ist sie mit {1} im Minus. Deine normalen Ausgaben ändern sich nicht.' : '{0} werden aus der Urlaubskasse genommen. Danach sind noch {1} darin.', e2(p.sum), e2(Math.abs(p.rest))), T('Abschließen'))) return;
+  const put = [{ ...e, closed: { date: p.date, covered: p.sum, ...(p.rest < 0 ? { minus: true } : {}) } }];
   await DB.write({ put }); render(true); toast(T('Abgeschlossen und im Archiv'));
 }
 async function reopenEvent() {

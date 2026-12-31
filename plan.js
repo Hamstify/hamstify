@@ -14,7 +14,8 @@ const dateTile = d => { const x = new Date(d + 'T12:00'); return `<span class="d
 const upAmt = x => `<b class="num${x.type === 'in' && x.amount > 0 ? ' good' : ''}">${x.type === 'in' && x.amount > 0 ? '+' : ''}${m2(x.amount)}</b>`;
 const upRow = (x, lead) => `<button class="li" data-act="${x.guess ? 'fixopen' : 'editfix'}" data-v="${esc(x.id)}">${lead}<span class="grow">${esc(fixName(x))}<div class="sub">${esc([x.type === 'in' ? T('Einnahme') : catOf(x)?.name, x.guess ? T('voraussichtlich') : RHY[DB.get(x.id)?.iv || 1]].filter(Boolean).join(' · '))}</div></span>${upAmt(x)}</button>`;
 function soonRow() {
-  const end = addDays(today(), 30), l = [...upcoming(thisMonth()), ...upcoming(shiftMonth(thisMonth(), 1))].filter(x => !x.guess && x.date <= end && typ(x) === 'out'); if (!l.length) return '';
+  const end = addDays(today(), 30), l = [...upcoming(thisMonth()), ...upcoming(shiftMonth(thisMonth(), 1))].filter(x => !x.guess && x.date <= end && typ(x) === 'out');
+  if (!l.length) return lookRow('tab', 'fix', tile('repeat', 'var(--ink2)'), T('Fixkosten in 30 Tagen'), T('Keine Zahlung geplant'), m0(0));
   return lookRow('tab', 'fix', tile('repeat', 'var(--ink2)'), T('Fixkosten in 30 Tagen'), T('{0} am {1}', esc(fixName(l[0])), dShort(l[0].date)), m0(l.reduce((a, x) => a + x.amount, 0)));
 }
 /* Blass über den Buchungen, das Nächste steht direkt über „Heute“. */
@@ -26,16 +27,17 @@ function upBlock() {
 }
 
 /* ---------- Limits ---------- */
-const limState = (ist, goal) => ist > goal ? 'bad' : ist >= goal * .8 ? 'near' : 'ok';
+/* Im laufenden Monat neutral (gelb ab 80 %), nach Monatsende eingehalten = grün */
+const limState = (ist, goal, run = true) => ist > goal ? 'bad' : !run ? 'ok' : ist >= goal * .8 ? 'near' : 'on';
 const limText = left => T(left >= 0 ? '{0} übrig' : '{0} drüber', e0(Math.abs(left)));
-const limPill = g => `<span class="pill ${limState(g.ist, g.goal)}">${limText(g.goal - g.ist)}</span>`;
+const limPill = (g, run) => `<span class="pill ${limState(g.ist, g.goal, run)}">${limText(g.goal - g.ist)}</span>`;
 /* Beim Eintragen: was vom Limit übrig ist und was nach dieser Buchung bleibt */
 function limHint() {
   const box = $('#flim'); if (!box) return;
   const f = form, m = ($('#fdate')?.value || '').slice(0, 7), lim = !f.ev && f.type === 'out' && f.cat && m.length === 7 ? limitOf(f.cat, m) : null;
   if (lim == null) { box.innerHTML = ''; return; }
   const old = f.id && DB.get(f.id), was = old && old.t === 'tx' && old.date.startsWith(m) && DB.get(old.ref)?.cat === f.cat ? old.amount : 0;
-  const used = (stats(m).cat[f.cat] || 0) - was, a = parseMoney($('#amt').value) || 0, left = lim - used - a, st = limState(used + a, lim), w = v => Math.min(100, Math.max(0, v / Math.max(1, lim) * 100));
+  const used = (stats(m).cat[f.cat] || 0) - was, a = parseMoney($('#amt').value) || 0, left = lim - used - a, st = limState(used + a, lim, m >= thisMonth()), w = v => Math.min(100, Math.max(0, v / Math.max(1, lim) * 100));
   box.innerHTML = `<div class="limbox"><div class="between"><span class="sub">${a ? T('Limit nach dieser Buchung') : T('Dein Limit')}</span><span class="pill ${st}">${limText(left)}</span></div><div class="bar two"><i class="base" style="width:${w(used)}%"></i><i class="${st}" style="width:${Math.max(0, w(used + a) - w(used))}%"></i></div></div>`;
 }
 
@@ -131,8 +133,8 @@ function quickRow() {
 /* ---------- Übersicht ---------- */
 /* Zeilen der Karte „Im Blick“ */
 const LOOK = {
-  target: [T('Sparziel'), m => m === thisMonth() ? tgRow() : ''], open: [T('Noch einzutragen'), m => openRow(m)],
-  soon: [T('Fixkosten in 30 Tagen'), m => m === thisMonth() ? soonRow() : ''], pot: [T('Urlaubskasse und Events'), m => potRow(m)],
+  target: [T('Sparziel'), () => tgRow()], open: [T('Noch einzutragen'), m => openRow(m)],
+  soon: [T('Fixkosten in 30 Tagen'), () => soonRow()], pot: [T('Urlaubskasse und Events'), m => potRow(m)],
 };
 const HOME = { stand: [T('Wo du stehst')], chart: [T('Wohin dein Geld geht')], ...LOOK };
 function homeCfg() { const h = DB.get('meta-home'); return { off: (Array.isArray(h?.off) ? h.off : []).filter(k => Object.hasOwn(HOME, k)) }; }
@@ -169,7 +171,7 @@ function vSave() {
   const parts = subsOf(saveCat().id).filter(x => !x.pot && Y.sub[x.id]).map(x => ({ x, val: Y.sub[x.id] })).sort((a, b) => b.val - a.val), top = Math.max(1, ...parts.map(p => p.val));
   const rates = contracts().filter(f => typ(f) === 'save' && f.ref !== pot?.id && !ended(f, today())).sort((a, b) => perMonth(b) - perMonth(a)), first = firstMonth().slice(0, 4);
   return `${backLink()}<h1>${T('Sparen')}</h1>
-    <section class="card hero"><div>${T('Gespart im {0}', mName(m))}</div><div class="big">${m0(s.save)}</div>${pct ? `<div class="sub">${T('{0} % deiner Einnahmen', pct)}</div>` : ''}${goal ? `<div class="bar" style="margin-top:14px"><i class="ok" style="width:${Math.min(100, Math.max(0, s.save / goal * 100))}%"></i></div><div class="sub">${s.save >= goal ? T('Monatsziel von {0} erreicht', e0(goal)) : T('Noch {0} bis zum Monatsziel von {1}', e0(goal - s.save), e0(goal))}</div>` : ''}
+    <section class="card hero"><div>${T('Gespart im {0}', mName(m))}</div><div class="big">${m0(s.save)}</div>${pct ? `<div class="sub">${T('{0} % deiner Einnahmen', pct)}</div>` : ''}${goal ? `<div class="bar" style="margin-top:14px"><i class="${s.save >= goal ? 'ok' : 'on'}" style="width:${Math.min(100, Math.max(0, s.save / goal * 100))}%"></i></div><div class="sub">${s.save >= goal ? T('Monatsziel von {0} erreicht', e0(goal)) : T('Noch {0} bis zum Monatsziel von {1}', e0(goal - s.save), e0(goal))}</div>` : ''}
       <div class="pair three"><div>${cur}<b>${m0(stats(String(cur)).save)}</b></div><div>${cur - 1}<b>${m0(stats(String(cur - 1)).save)}</b></div><div>${T('Insgesamt')}<b>${m0(all.save)}</b></div></div></section>
     ${tgs().map(tgCard).join('')}
     <div class="duo" style="margin:0 0 14px"><button class="btn" data-act="addsave">${T('Einmalig sparen')}</button><button class="btn alt" data-act="newrate">${T('Sparrate anlegen')}</button></div>

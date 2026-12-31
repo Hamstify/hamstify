@@ -19,7 +19,7 @@ function pantry() {
   for (const x of DB.all('evtx')) if (x.date <= today()) { hand++; weeks.add(monday(x.date)); }
   const ms = Object.keys(by), best = ms.filter(m => by[m].save > 0).sort((a, b) => by[b].save - by[a].save || a.localeCompare(b))[0];
   return { sum, hand, weeks: weeks.size, by, best, plus: ms.filter(m => m < now && by[m].left > 0).length,
-    goals: ms.filter(m => goalFor(m)?.save && by[m].save >= goalFor(m).save), trips: closedEvents('').filter(e => evSum(e.id) > 0 && !evExtra(e.id).length) };
+    goals: ms.filter(m => goalFor(m)?.save && by[m].save >= goalFor(m).save), trips: closedEvents('').filter(e => evSum(e.id) > 0 && !e.closed.minus && !evExtra(e.id).length) };
 }
 /* Alles, was gerade erreicht ist. rank: Größeres geht vor, unter 3 höchstens ein Moment am Tag. */
 function wins() {

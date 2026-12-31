@@ -30,7 +30,7 @@ function tgCard(t) {
 }
 /* Übersicht: das Ziel, das zuerst fällig ist; weitere stehen auf der Sparseite. */
 function tgRow() {
-  const l = tgs(), t = l[0]; if (!t) return '';
+  const l = tgs(), t = l[0]; if (!t) return lookRow('tab', 'save', '<img class="lham" src="hamster-ziel1.webp" alt="">', T('Sparziel'), T('Noch kein Ziel gesetzt'), m0(0));
   const p = tgPct(t); return lookRow('tab', 'save', `<img class="lham" src="hamster-ziel${tgStage(p)}.webp" alt="">`, esc(tgName(t)), tgDays(t) < 0 ? T('Die Zeit ist um') : T('{0} von {1}', m0(tgSum(t)), e0(t.goal)) + (l.length > 1 ? ' · ' + T(l.length === 2 ? '1 weiteres Sparziel' : '{0} weitere Sparziele', l.length - 1) : ''), p + ' %');
 }
 

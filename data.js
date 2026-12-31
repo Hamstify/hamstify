@@ -224,8 +224,8 @@ const typ = x => x.type === 'out' && isSave(x.ref) ? 'save' : x.type;
 const rate = s => s.in > 0 && s.save > 0 ? Math.round(s.save / s.in * 100) : null;
 /* ---------- Urlaubskasse und Events ----------
    Einzahlungen sind normale Buchungen auf die Unterkategorie mit pot:true.
-   Event-Zahlungen (evtx) zählen nicht im Haushaltsbuch. Beim Abschluss geht die Summe aus der Kasse;
-   nur was die Kasse nicht deckt, wird zu einer normalen Ausgabe (tx mit ev). */
+   Event-Zahlungen (evtx) zählen nicht im Haushaltsbuch. Beim Abschluss geht die ganze Summe aus der Kasse,
+   sie darf dabei ins Minus fallen. Bis v27 wurde der ungedeckte Rest zu einer normalen Ausgabe (tx mit ev); solche Events bleiben, wie sie sind. */
 const potSub = () => DB.all('sub').find(s => s.pot);
 const potFix = () => { const p = potSub(); return p && DB.all('fix').find(f => f.ref === p.id); };
 const potIn = p => { const s = potSub(); return DB.all('tx').reduce((a, x) => a + (s && x.ref === s.id && x.date.startsWith(p) ? x.amount : 0), 0); };
@@ -237,8 +237,8 @@ const closedEvents = p => DB.all('event').filter(e => e.closed && e.closed.date.
 const currentEvent = () => openEvents().find(e => e.from <= today() && e.to >= today());
 const evExtra = id => DB.all('tx').filter(x => x.ev === id);
 function closePlan(e) {
-  const sum = evSum(e.id), covered = sum <= 0 ? sum : Math.min(sum, Math.max(0, potBalance()));
-  return { sum, covered, extra: sum - covered, date: e.to < today() ? e.to : today() };
+  const sum = evSum(e.id);
+  return { sum, rest: potBalance() - sum, date: e.to < today() ? e.to : today() };
 }
 /* Voraussichtlicher Kassenstand zu Beginn eines künftigen Events */
 function potForecast(e) {
