@@ -66,7 +66,7 @@ function breakdown(period, short) {
   const total = parts.reduce((a, p) => a + p.val, 0), max = Math.max(1, ...parts.map(p => p.val));
   const all = [...parts].sort((a, b) => b.val - a.val), vis = short && !cat && !ui.catAll ? all.filter((p, i) => i < 4) : all;
   const list = vis.map(p => `<button class="li" data-act="${p.act}" data-v="${esc(p.id)}">${tile(p.icon, p.color)}<span class="grow"><span class="lb">${esc(p.label)}${p.lim != null ? limPill({ ist: p.val, goal: p.lim }, period >= thisMonth()) : ''}</span><div class="bar"><i style="width:${Math.max(0, p.val / max * 100)}%;background:${p.color}"></i></div></span><b class="num">${m0(p.val)}</b><span class="chev">›</span></button>`).join('');
-  return `<section class="card wo"><div class="between" style="min-height:44px">${back}<h2 class="grow">${cat ? esc(cat.name) : T('Wohin dein Geld geht')}</h2><div class="span" role="group" aria-label="${T('Darstellung')}">${Object.entries(CHART).map(([v, [l, i]]) => `<button data-act="chart" data-v="${v}" aria-label="${l}" aria-pressed="${v === ui.chart}"><span>${i}</span></button>`).join('')}</div></div>
+  return `<section class="card wo"><div class="between" style="min-height:44px">${back}<h2 class="grow">${cat ? esc(cat.name) : T('Ausgaben im Überblick')}</h2><div class="span" role="group" aria-label="${T('Darstellung')}">${Object.entries(CHART).map(([v, [l, i]]) => `<button data-act="chart" data-v="${v}" aria-label="${l}" aria-pressed="${v === ui.chart}"><span>${i}</span></button>`).join('')}</div></div>
     ${ui.chart === 'pct' ? shares(parts, title) : donut(parts, title, total) + `<div>${list}</div>${vis.length < all.length ? `<button class="link" data-act="catall">${T('{0} weitere anzeigen', all.length - vis.length)}</button>` : ''}`}</section>`;
 }
 /* Volles Grün mit Haken nur für Geschafftes, helles Grau für alles, was noch läuft. */
@@ -131,11 +131,15 @@ function openList(m) {
 /* Die ersten Schritte, bis Einnahme, feste Kosten und eine erste Ausgabe da sind */
 function setupCard() {
   const tx = DB.all('tx'), fix = DB.all('fix'), steps = [
-    ['addin', T('Dein Einkommen eintragen'), fix.some(f => f.type === 'in') || tx.some(x => x.type === 'in')],
-    ['newfix', T('Miete, Handy und Abos anlegen'), fix.some(f => typ(f) === 'out')],
-    ['add', T('Deine erste Ausgabe eintragen'), tx.some(x => typ(x) === 'out' && !x.fix)]];
-  if (steps.every(x => x[2]) || tx.length > 20) return '';
-  return `<section class="card setup"><div class="row">${pose('winkt')}<span class="grow"><h2>${T('In drei Schritten startklar')}</h2><div class="sub">${T('Danach zeigt dir die App, was im Monat noch frei ist.')}</div></span></div>${steps.map(([a, l, ok]) => `<button class="li" data-act="${a}" ${ok ? 'disabled' : ''}><span class="tick" aria-hidden="true">${ok ? '✓' : ''}</span><span class="grow${ok ? ' dim' : ''}">${l}</span><span class="chev">${ok ? '' : '›'}</span></button>`).join('')}</section>`;
+    ['addin', T('Dein Einkommen eintragen'), [...fix, ...tx].filter(x => x.type === 'in'), T('Weiteres')],
+    ['newfix', T('Miete, Handy und Abos anlegen'), fix.filter(f => typ(f) === 'out'), T('Weitere')],
+    ['add', T('Deine erste Ausgabe eintragen'), tx.filter(x => typ(x) === 'out' && !x.fix), T('Weitere')]];
+  const all = steps.every(x => x[2].length);
+  if (tx.length > 20 || all && STORE.getItem('setup') !== '1') return '';
+  /* Sind alle drei erledigt, bleibt die Karte offen, bis sie jemand schließt: So lässt sich in Ruhe mehr ergänzen. */
+  STORE.setItem('setup', '1');
+  const names = l => { const n = [...new Set(l.map(refName))]; return esc(n.slice(0, 3).join(', ')) + (n.length > 3 ? ' +' + (n.length - 3) : ''); };
+  return `<section class="card setup"><div class="row">${pose('winkt')}<span class="grow"><h2>${all ? T('Alles startklar') : T('In drei Schritten startklar')}</h2><div class="sub">${all ? T('Du kannst noch mehr ergänzen oder die Karte schließen.') : T('Danach zeigt dir die App, was im Monat noch frei ist.')}</div></span></div>${steps.map(([a, l, d, more]) => `<button class="li${d.length ? ' ok' : ''}" data-act="${a}"><span class="tick" aria-hidden="true">${d.length ? '✓' : ''}</span><span class="grow">${l}${d.length ? `<div class="sub cut">${names(d)}</div>` : ''}</span>${d.length ? `<span class="plus">+ ${more}</span>` : '<span class="chev">›</span>'}</button>`).join('')}${all ? `<button class="btn" data-act="setupend">${T('Fertig')}</button>` : ''}</section>`;
 }
 /* Immer nur ein Hinweis, der wichtigste zuerst; der Rest wartet hinter einem Tipp. */
 function notices(needB) {
@@ -589,7 +593,7 @@ const act = {
   filt: v => { ui.filt = v; render(); },
   cmpmode: v => { ui.cmpMode = v; ui.cmp = null; render(); }, cmpcat: v => { ui.cmpCat = v || null; render(); },
   sublist: listSheet,
-  addin: () => openForm({ type: 'in' }), catall: () => { ui.catAll = true; render(); }, allnotes: () => { ui.allNotes = true; render(); }, lists: () => { ui.lists = !ui.lists; render(); },
+  addin: () => openForm({ type: 'in' }), setupend: () => { STORE.setItem('setup', '0'); render(); }, catall: () => { ui.catAll = true; render(); }, allnotes: () => { ui.allNotes = true; render(); }, lists: () => { ui.lists = !ui.lists; render(); },
   want: () => { ui.tab = 'tx'; ui.filt = 'want'; ui.q = ''; render(true); }, feats: featSheet, featall: featAll, hmclose: hamsterBye,
   fall: () => { form.allCat = true; drawForm(); },
   fmore: () => { ui.more = !ui.more; STORE.setItem('more', ui.more ? 'on' : 'off'); drawForm(); }, fday: v => { $('#fdate').value = addDays(today(), +v); markDay(); limHint(); }, frepmore: () => { form.repMore = true; drawForm(); },

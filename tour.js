@@ -24,26 +24,43 @@ document.addEventListener('scroll', e => { if (!e.target.classList?.contains('ob
 /* Der Vormonat und ein Sparziel sind schon da, damit Vergleich und Hamster etwas zu zeigen haben. */
 function tourItems() {
   const p = shiftMonth(thisMonth(), -1), d = p + '-01', tx = (n, type, ref, amount) => ({ id: 'tour-' + n, t: 'tx', type, ref, amount, date: d, note: '', pay: null, need: null, at: n });
-  return [tx(1, 'in', 'src-0', 200000), { ...tx(2, 'out', 'sub-0-0', 70000), fix: 'tour-fix', fixm: p, auto: true }, tx(3, 'out', 'sub-1-0', 24000), tx(4, 'out', 'sub-4-0', 9000),
-    { id: 'tour-fix', t: 'fix', type: 'out', ref: 'sub-0-0', amount: 70000, day: 1, pay: null, from: p, auto: true },
+  return [tx(1, 'in', 'src-0', 200000), tx(2, 'out', 'sub-0-0', 70000), tx(3, 'out', 'sub-1-0', 24000), tx(4, 'out', 'sub-4-0', 9000),
     { id: 'tour-sub', t: 'sub', cat: 'cat-save', name: T('Neues Fahrrad'), kind: 'save', icon: 'star', sug: false, order: 20 }, { id: 'tour-ziel', t: 'target', ref: 'tour-sub', goal: 30000, months: 6, from: today(), start: 9000 }];
 }
+const CALM = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const hand = f => DB.all('tx').some(x => !x.auto && x.date >= thisMonth() && f(x));
 /* at: was hervorgehoben wird; todo: was zu tun ist; done: Aufgabe erledigt, ohne done geht es mit „Weiter“ voran;
    sheet: Schritte im geöffneten Formular als [Text, erledigt, Stelle] */
 const tAmt = n => [T('Gib einen Betrag ein, zum Beispiel {0}.', n), () => parseMoney($('#amt')?.value || '') > 0, '#sheet .amount'];
 const tSave = [T('Tippe auf „Speichern“.'), () => false, '#sheet .stick [data-act=savetx]'];
+const outs = n => () => DB.all('tx').filter(x => !x.auto && x.date >= thisMonth() && typ(x) === 'out').length >= n;
 const STEPS = [
   { at: () => '#nav .add', done: () => hand(x => x.type === 'in'), h: T('Einkommen eintragen'), p: () => [], todo: () => T('Tippe auf das grüne Plus.'),
     sheet: [[T('Wähle oben „Einnahme“.'), () => form.type === 'in', '#sheet [data-act=ftype][data-v=in]'], tAmt(2000), [T('Wähle „Gehalt“.'), () => !!form.ref, '#sheet [data-act=fref][data-v=src-0]'], tSave] },
-  { at: () => '.hero', h: T('Noch frei bis Monatsende'), p: () => [T('So viel bleibt dir nach allen Ausgaben, festen Kosten und Sparbeträgen. Die Miete ist für diese Übung schon eingetragen.')] },
-  { at: () => '#nav .add', done: () => hand(x => typ(x) === 'out'), h: T('Ausgabe eintragen'), p: () => [], todo: () => T('Tippe noch einmal auf das grüne Plus.'),
+  { at: () => '#nav .add', done: outs(1), h: T('Miete eintragen'), p: () => [T('Feste Kosten trägst du einmal ein. Danach kommen sie jeden Monat automatisch.')], todo: () => T('Tippe noch einmal auf das grüne Plus.'),
+    sheet: [tAmt(700), [T('Wähle „Miete (warm)“.'), () => !!form.ref, '#sheet [data-act=fref][data-v=sub-0-0]'], [T('Wähle „Jeden Monat“.'), () => repOf(form) !== 'once', '#sheet [data-act=frep][data-v=mon]'], tSave] },
+  { at: () => '.hero', h: T('Noch frei bis Monatsende'), p: () => [T('Von deinem Einkommen ist die Miete schon abgezogen. So viel bleibt dir bis zum Monatsende.')] },
+  { at: () => '#nav .add', done: outs(2), h: T('Ausgabe eintragen'), p: () => [T('Alltägliche Ausgaben trägst du genauso ein.')], todo: () => T('Tippe auf das grüne Plus.'),
     sheet: [tAmt(35), [T('Wähle „Lebensmittel“.'), () => !!form.ref, '#sheet [data-act=fref][data-v=sub-1-0]'], tSave] },
-  { at: () => '.wo', h: T('Wohin dein Geld geht'), p: () => [T('Jede Farbe steht für eine Kategorie. Mit einem Tipp darauf siehst du die einzelnen Posten.')] },
+  { at: () => '.wo', h: T('Ausgaben im Überblick'), p: () => [T('Jede Farbe steht für eine Kategorie. Mit einem Tipp darauf siehst du die einzelnen Posten.')] },
   { at: () => '.stand', h: T('Wo du stehst'), p: () => [T('Rechts siehst du den Unterschied zum Vormonat. Sobald du Ziele setzt, steht links ihr Stand.')] },
   { at: () => ui.tab === 'save' ? '[data-act=tgfeed]' : '.look [data-v=save]', stay: true, done: () => hand(x => x.ref === 'tour-sub'), h: T('Auf ein Ziel sparen'), p: () => ui.tab === 'save' ? [T('Mit jeder Einzahlung kommst du deinem Ziel näher.')] : [],
     todo: () => ui.tab === 'save' ? T('Tippe auf „Füttern“.') : T('Öffne das Sparziel „{0}“.', T('Neues Fahrrad')), sheet: [tAmt(50), tSave] },
-  { at: () => '#nav', h: T('Weitere Bereiche'), p: () => [`<strong>${T('Buchungen')}</strong>: ${T('alle Einträge im Überblick')}`, `<strong>${T('Auswertung')}</strong>: ${T('Monate und Jahre im Vergleich')}`, `<strong>${T('Mehr')}</strong>: ${T('Verträge, Urlaub, Ziele und Backup')}`] },
+  { at: () => '#nav', show: true, h: T('Weitere Bereiche'), p: () => [Tour.toured ? T('Jetzt kennst du alle Bereiche. Du kannst den Rundgang noch einmal ansehen oder die Einführung abschließen.') : T('Ein kurzer Rundgang zeigt dir, was du wo findest. Du musst dabei nichts antippen.')] },
+];
+/* Rundgang: [Stelle, Titel, Erklärung]; ohne Titel nur ein schneller Schritt zurück. false: zeigen, aber nicht antippen. */
+const more = '#nav [data-v=set]', shut = '#sheet [data-act=close]';
+const SHOW = [
+  ['#nav [data-v=tx]', T('Buchungen'), T('Alle Einnahmen und Ausgaben nach Tagen, mit Suche und Filter.')],
+  ['#nav [data-v=rep]', T('Auswertung'), T('Dein Monat im Detail.')],
+  ['#main [data-act=rep][data-v=year]', T('Jahr'), T('Alle Monate eines Jahres auf einen Blick.')],
+  ['#main [data-act=rep][data-v=cmp]', T('Vergleich'), T('Zwei Zeiträume direkt nebeneinander.')],
+  [more, T('Mehr'), T('Hier findest du alles Weitere.')],
+  ['#main [data-v=fix]', T('Verträge & Abos'), T('Feste Kosten, die automatisch eingetragen werden.')], [more],
+  ['#main [data-v=trips]', T('Urlaub & Events'), T('Eigene Kosten für Reisen, bezahlt aus der Urlaubskasse.')], [more],
+  ['#main [data-act=goals]', T('Ziele & Limits'), T('Lege fest, was du sparen und höchstens ausgeben möchtest.')], [shut],
+  ['#main [data-act=feats]', T('Erfolge'), T('Was du mit deinem Haushaltsbuch schon geschafft hast.')], [shut],
+  ['#main [data-act=export]', T('Backup sichern'), T('Speichert deine Daten als Datei. Am besten einmal im Monat.'), false],
 ];
 const Tour = {
   on: MODE === 'tour', n: +sessionStorage.getItem('tourstep') || 0, seen: -1,
@@ -51,19 +68,20 @@ const Tour = {
   step() { while (STEPS[this.n]?.done?.()) this.go(this.n + 1); return STEPS[this.n]; },
   go(n) { this.n = n; sessionStorage.setItem('tourstep', n); },
   hint() { const s = this.on && DB.get('meta-start') && this.step(); return s?.sheet && form ? '<div class="thint" id="thint" role="status"></div>' : ''; },
-  /* Im Formular steht immer nur der nächste Handgriff; die passende Stelle ist umrandet. */
+  /* Im Formular steht immer nur der nächste Handgriff; die passende Stelle pulsiert und rückt bei Bedarf ins Bild. */
   guide() {
-    const box = $('#thint'), l = STEPS[this.n]?.sheet; document.querySelectorAll('.tnow').forEach(e => e.classList.remove('tnow')); if (!box || !l || !form) return;
+    const box = $('#thint'), l = STEPS[this.n]?.sheet; document.querySelectorAll('#sheet .tnow').forEach(e => e.classList.remove('tnow')); if (!box || !l || !form) return;
     const i = l.findIndex(x => !x[1]()), html = `<span class="segs" aria-hidden="true">${l.map((x, k) => `<i class="${k < i ? 'on' : ''}"></i>`).join('')}</span><b>${l[i][0]}</b>`;
-    if (box.innerHTML !== html) box.innerHTML = html; $(l[i][2])?.classList.add('tnow');
+    const el = $(l[i][2]), neu = box.innerHTML !== html; if (neu) box.innerHTML = html; el?.classList.add('tnow');
+    if (neu && el && i) { const r = el.getBoundingClientRect(), H = visualViewport?.height || innerHeight; if (r.top < box.getBoundingClientRect().bottom + 8 || r.bottom > H - 90 && !el.closest('.stick')) el.scrollIntoView({ block: 'center', behavior: CALM() ? 'auto' : 'smooth' }); }
   },
   /* Während der Übung reagiert nur, was gerade dran ist. */
   blocks(el) {
-    if (!this.on || el.closest('#sheet,#ask,#hm,#tour,#test')) return false;
+    if (!this.on || this.sim || el.closest('#sheet,#ask,#hm,#tour,#test')) return false;
     const s = STEPS[this.n]; return !s?.done || !el.matches(s.at());
   },
   draw() {
-    const box = $('#tour'); if (!this.on || !DB.get('meta-start')) return;
+    const box = $('#tour'); if (!this.on || this.sim || !DB.get('meta-start')) return;
     if (!$('#sheet').hidden || !$('#ask').hidden) { box.hidden = true; return; }
     const s = this.step(); box.hidden = false;
     if (!s) { const old = localStorage.getItem((this.back() === 'real' ? '' : this.back() + ':') + 'begun') === '1'; this.seen = -1; document.body.classList.add('lock');
@@ -71,19 +89,42 @@ const Tour = {
     const fresh = this.seen !== this.n;
     if (fresh) { this.seen = this.n; if (!s.stay && ui.tab !== 'home') { ui.tab = 'home'; ui.month = thisMonth(); return render(true); } }
     const back = this.n && !STEPS[this.n - 1].done, todo = s.todo?.();
-    box.innerHTML = `<div class="spot${s.at() === '#nav .add' ? ' round' : ''}"></div><div class="coach" role="dialog" aria-label="${esc(s.h)}"><div class="between"><span class="step">${T('Schritt {0} von {1}', this.n + 1, STEPS.length)}</span><button class="link" data-act="tourend">${T('Einführung beenden')}</button></div><div class="segs" aria-hidden="true">${STEPS.map((x, i) => `<i class="${i <= this.n ? 'on' : ''}"></i>`).join('')}</div><div class="row">${pose('winkt')}<div class="grow"><b>${s.h}</b>${s.p().map(t => `<p>${t}</p>`).join('')}${todo ? `<p class="todo">${todo}</p>` : ''}</div></div>${s.done && !back ? '' : `<div class="duo">${back ? `<button class="btn alt" data-act="tourback">${T('Zurück')}</button>` : ''}${s.done ? '' : `<button class="btn" data-act="tournext">${T('Weiter')}</button>`}</div>`}</div>`;
+    box.innerHTML = `<div class="spot${s.at() === '#nav .add' ? ' round' : ''}${s.done ? ' act' : ''}"></div><div class="coach" role="dialog" aria-label="${esc(s.h)}"><div class="between"><span class="step">${T('Schritt {0} von {1}', this.n + 1, STEPS.length)}</span><button class="link" data-act="tourend">${T('Einführung beenden')}</button></div><div class="segs" aria-hidden="true">${STEPS.map((x, i) => `<i class="${i <= this.n ? 'on' : ''}"></i>`).join('')}</div><div class="row">${pose('winkt')}<div class="grow"><b>${s.h}</b>${s.p().map(t => `<p>${t}</p>`).join('')}${todo ? `<p class="todo">${todo}</p>` : ''}</div></div>${s.done && !back ? '' : `<div class="duo">${back ? `<button class="btn alt" data-act="tourback">${T('Zurück')}</button>` : ''}${s.show && this.toured ? `<button class="btn alt" data-act="tourshow">${T('Noch einmal')}</button>` : ''}${s.done ? '' : s.show && !this.toured ? `<button class="btn tnow" data-act="tourshow">${T('Rundgang starten')}</button>` : `<button class="btn tnow" data-act="tournext">${T('Weiter')}</button>`}</div>`}</div>`;
     const el = $(s.at()); if (el && !el.closest('#nav')) scrollTo(0, Math.max(0, el.getBoundingClientRect().top + scrollY - 24));
     this.place(); requestAnimationFrame(() => this.place());
   },
   place() {
     const s = STEPS[this.n], spot = $('#tour .spot'), c = $('#tour .coach'), el = spot && s && $(s.at()); if (!el) return;
-    const r = (s.at() === '#nav .add' ? el.querySelector('span') : el).getBoundingClientRect(), g = s.at() === '#nav' ? 0 : 5, H = innerHeight, h = c.offsetHeight;
+    /* Die Stelle zum Antippen pulsiert; gemessen wird ihre Ruhegröße. */
+    const add = s.at() === '#nav .add', t = add ? el.querySelector('span') : el, q = t.getBoundingClientRect(), w = t.offsetWidth, k = t.offsetHeight, x = q.left + (q.width - w) / 2, y = q.top + (q.height - k) / 2, r = { left: x, top: y, width: w, height: k, bottom: y + k };
+    document.querySelectorAll('#main .tnow,#nav .tnow').forEach(e => e !== t && e.classList.remove('tnow')); if (s.done) t.classList.add('tnow');
+    const g = s.at() === '#nav' ? 0 : add ? 14 : s.done ? 7 : 5, H = innerHeight, h = c.offsetHeight;
     Object.assign(spot.style, { left: r.left - g + 'px', top: r.top - g + 'px', width: r.width + 2 * g + 'px', height: r.height + 2 * g + 'px' });
     const low = H - h - 24, top = r.bottom + h + 32 < H ? r.bottom + 18 : r.top - h - 18 > 12 ? r.top - h - 18 : low; c.style.top = top + 'px';
     /* Passt die Karte nicht ganz auf den Schirm, endet der helle Ausschnitt über der Erklärung. */
     if (top === low && low > r.top + 60 && low < r.bottom + g + 10) spot.style.height = low - r.top + g - 14 + 'px';
   },
+  /* Rundgang: Ein Punkt spielt den Finger und öffnet die Bereiche wirklich. Eigene Tipps sind so lange gesperrt. */
+  async show() {
+    const id = this.sim = {}, box = $('#tour'), wait = ms => new Promise(f => setTimeout(f, ms)), stops = SHOW.filter(x => x[1]).length, tab = t => { ui.tab = t; render(true); };
+    ui.rep = 'month'; tab('home'); box.hidden = false; box.className = 'sim';
+    box.innerHTML = `<i class="finger" style="left:${innerWidth / 2}px;top:${innerHeight * .4}px"></i><div class="coach cap" role="status"><div class="between"><span class="step">${T('Rundgang')}</span><button class="link" data-act="tourskip">${T('Überspringen')}</button></div><div class="segs" aria-hidden="true">${'<i></i>'.repeat(stops)}</div><b></b><p></p></div>`;
+    const dot = box.querySelector('.finger'), cap = box.querySelector('.cap'), segs = cap.querySelectorAll('.segs i'); let n = 0;
+    for (const [at, h, p, tap] of SHOW) {
+      const el = $(at); if (!el) continue;
+      if (h) { segs[n++].classList.add('on'); cap.querySelector('b').textContent = h; cap.querySelector('p').textContent = p; }
+      if (el.closest('#main')) scrollTo(0, Math.max(0, el.getBoundingClientRect().top + scrollY - innerHeight * .3));
+      const r = el.getBoundingClientRect(); cap.classList.toggle('up', !el.closest('#nav,#sheet') && r.bottom > innerHeight - cap.offsetHeight - 110);
+      dot.classList.remove('rest'); dot.style.left = r.left + r.width / 2 + 'px'; dot.style.top = r.top + r.height / 2 + 'px';
+      await wait(h ? 750 : 550); if (this.sim !== id) return;
+      if (tap !== false) { dot.classList.add('tap'); await wait(260); if (this.sim !== id) return; el.isConnected && el.click(); await wait(60); dot.classList.remove('tap'); dot.classList.add('rest'); }
+      await wait(h ? 1800 : 200); if (this.sim !== id) return;
+    }
+    this.showEnd();
+  },
+  showEnd() { this.sim = null; this.toured = true; $('#tour').className = ''; if (!$('#sheet').hidden) closeSheet(); ui.tab = 'home'; ui.rep = 'month'; render(true); },
   async end() {
+    this.sim = null;
     await DB.write({ clear: true }); Object.keys(localStorage).filter(k => k.startsWith('tour:')).forEach(k => localStorage.removeItem(k));
     const b = this.back(); ['tourstep', 'tourback'].forEach(k => sessionStorage.removeItem(k));
     sessionStorage.setItem('begin', '1'); Mode.go(b);
@@ -92,8 +133,8 @@ const Tour = {
 };
 addEventListener('scroll', () => Tour.on && Tour.place(), { passive: true }); addEventListener('resize', () => Tour.on && Tour.place());
 const tourAct = {
-  obgo: v => { const b = $('.obs'); b.scrollTo({ left: +v * b.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
+  obgo: v => { const b = $('.obs'); b.scrollTo({ left: +v * b.clientWidth, behavior: CALM() ? 'auto' : 'smooth' }); },
   tour: () => { sessionStorage.setItem('tourback', MODE); sessionStorage.removeItem('tourstep'); Mode.go('tour', true); },
-  tournext: () => { Tour.go(Tour.n + 1); Tour.draw(); }, tourback: () => { Tour.go(Tour.n - 1); Tour.draw(); }, tourend: () => Tour.end(),
+  tourshow: () => { Tour.show(); }, tourskip: () => Tour.showEnd(), tournext: () => { Tour.go(Tour.n + 1); Tour.draw(); }, tourback: () => { Tour.go(Tour.n - 1); Tour.draw(); }, tourend: () => Tour.end(),
 };
-if (Tour.on) { const later = () => setTimeout(() => Tour.guide()); addEventListener('click', later); addEventListener('input', later); }
+if (Tour.on) { document.documentElement.classList.add('touring'); const later = () => setTimeout(() => Tour.guide()); addEventListener('click', later); addEventListener('input', later); }
