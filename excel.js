@@ -84,11 +84,11 @@ function exportBook(p) {
   cat.push([], [b(T('Überschuss')), b(' '), b(' '), ...[...cs, s].map((x, i) => sum(x.left, `${colName(3 + i)}${rIn}-${colName(3 + i)}${rOut}-${colName(3 + i)}${rPut}`))]);
 
   const NEED = { need: T('Notwendig'), want: T('Gegönnt') }, pay = x => DB.get(x.pay)?.name || '';
-  const book = [[h(T('Datum')), h(T('Typ')), h(T('Kategorie')), h(T('Unterkategorie / Einnahme')), h(T('Art')), hr(T('Betrag')), h(T('Zahlungsart')), h(T('Notwendig / Gegönnt')), h(T('Notiz')), h(T('Schlagwörter'))],
-    ...tx.map(x => { const r = DB.get(x.ref), out = x.type === 'out'; return [{ day: x.date }, out ? isSave(x.ref) ? T('Sparen') : T('Ausgabe') : T('Einnahme'), out ? DB.get(r?.cat)?.name || '' : T('Einnahmen'), r?.name || T('Unbekannt'), out && r ? KIND[r.kind] : '', { eur: x.amount }, pay(x), !isSave(x.ref) && NEED[x.need] || '', [x.what, x.note].filter(Boolean).join(', '), (x.tags || []).join(', ')]; })];
+  const book = [[h(T('Datum')), h(T('Typ')), h(T('Kategorie')), h(T('Unterkategorie / Einnahme')), h(T('Art')), hr(T('Betrag')), h(T('Zahlungsart')), h(T('Notwendig / Gegönnt')), h(T('Notiz'))],
+    ...tx.map(x => { const r = DB.get(x.ref), out = x.type === 'out'; return [{ day: x.date }, out ? isSave(x.ref) ? T('Sparen') : T('Ausgabe') : T('Einnahme'), out ? DB.get(r?.cat)?.name || '' : T('Einnahmen'), r?.name || T('Unbekannt'), out && r ? KIND[r.kind] : '', { eur: x.amount }, pay(x), !isSave(x.ref) && NEED[x.need] || '', [x.what, x.note].filter(Boolean).join(', ')]; })];
   const sheets = [{ name: T('Übersicht'), rows: over, widths: [36, 16, 16, 16, 26, 16] },
     { name: T('Kategorien'), rows: cat, widths: [24, 26, 12, ...cols.map(() => 13), 14], freeze: 1 },
-    { name: T('Buchungen'), rows: book, widths: [13, 12, 22, 26, 12, 14, 16, 22, 36, 24], freeze: 1, filter: `A1:J${book.length}` }];
+    { name: T('Buchungen'), rows: book, widths: [13, 12, 22, 26, 12, 14, 16, 22, 36], freeze: 1, filter: `A1:I${book.length}` }];
   if (ev.length) {
     const rows = [[h(T('Datum')), h(T('Event')), h(T('Kategorie')), hr(T('Betrag')), h(T('Zahlungsart')), h(T('Notiz'))], ...ev.map(x => [{ day: x.date }, DB.get(x.ev)?.name || '', DB.get(x.ref)?.name || '', { eur: x.amount }, pay(x), x.note])];
     const n = rows.length; rows.push([b(T('Summe')), b(' '), b(' '), sum(ev.reduce((a, x) => a + x.amount, 0), `SUM(D2:D${n})`)], [], [{ text: T('Diese Ausgaben laufen über die Urlaubskasse und sind in den anderen Blättern nicht enthalten.'), st: 'grey' }]);

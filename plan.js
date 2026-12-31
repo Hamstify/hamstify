@@ -1,5 +1,5 @@
 'use strict';
-/* Verträge, Vorschau, Limits, Startseite, Schlagwörter und Monatsrückblick. Nutzt die Bausteine aus app.js. */
+/* Verträge, Vorschau, Limits, Übersicht und Monatsrückblick. Nutzt die Bausteine aus app.js. */
 const RHY = { 1: T('jeden Monat'), 2: T('alle 2 Monate'), 3: T('alle 3 Monate'), 6: T('halbjährlich'), 12: T('jährlich') };
 const RHYB = { 1: T('Jeden Monat'), 2: T('Alle 2 Monate'), 3: T('Alle 3 Monate'), 6: T('Halbjährlich'), 12: T('Jährlich') };
 const NOTE_L = { w2: T('2 Wochen'), w4: T('4 Wochen'), w6: T('6 Wochen'), m1: T('1 Monat'), m2: T('2 Monate'), m3: T('3 Monate'), m6: T('6 Monate') };
@@ -13,10 +13,9 @@ const fixName = f => f.type === 'out' && f.note || refName(f);
 const dateTile = d => { const x = new Date(d + 'T12:00'); return `<span class="dt" aria-label="${dShort(d)}"><b>${x.getDate()}</b>${x.toLocaleDateString(LOC, { month: 'short' }).replace('.', '').slice(0, 3)}</span>`; };
 const upAmt = x => `<b class="num${x.type === 'in' && x.amount > 0 ? ' good' : ''}">${x.type === 'in' && x.amount > 0 ? '+' : ''}${m2(x.amount)}</b>`;
 const upRow = (x, lead) => `<button class="li" data-act="${x.guess ? 'fixopen' : 'editfix'}" data-v="${esc(x.id)}">${lead}<span class="grow">${esc(fixName(x))}<div class="sub">${esc([x.type === 'in' ? T('Einnahme') : catOf(x)?.name, x.guess ? T('voraussichtlich') : RHY[DB.get(x.id)?.iv || 1]].filter(Boolean).join(' · '))}</div></span>${upAmt(x)}</button>`;
-function soonCard() {
-  const end = addDays(today(), 30), l = [...upcoming(thisMonth()), ...upcoming(shiftMonth(thisMonth(), 1))].filter(x => !x.guess && x.date <= end); if (!l.length) return '';
-  const out = l.reduce((a, x) => a + (typ(x) === 'out' ? x.amount : 0), 0);
-  return `<section class="card"><div class="between"><h2>${T('Kommt noch')}</h2><button class="link" data-act="tab" data-v="fix">${T('Verträge ›')}</button></div><div class="sub" style="margin-bottom:4px">${T('{0} Ausgaben in den nächsten 30 Tagen', m0(out))}</div>${l.slice(0, ui.soonAll ? 99 : 3).map(x => upRow(x, dateTile(x.date))).join('')}${l.length > 3 && !ui.soonAll ? `<button class="link" data-act="soonall">${T('{0} weitere anzeigen', l.length - 3)}</button>` : ''}</section>`;
+function soonRow() {
+  const end = addDays(today(), 30), l = [...upcoming(thisMonth()), ...upcoming(shiftMonth(thisMonth(), 1))].filter(x => !x.guess && x.date <= end && typ(x) === 'out'); if (!l.length) return '';
+  return lookRow('tab', 'fix', tile('repeat', 'var(--ink2)'), T('Fixkosten in 30 Tagen'), T('{0} am {1}', esc(fixName(l[0])), dShort(l[0].date)), m0(l.reduce((a, x) => a + x.amount, 0)));
 }
 /* Blass über den Buchungen, das Nächste steht direkt über „Heute“. */
 function upBlock() {
@@ -30,10 +29,6 @@ function upBlock() {
 const limState = (ist, goal) => ist > goal ? 'bad' : ist >= goal * .8 ? 'near' : 'ok';
 const limText = left => T(left >= 0 ? '{0} übrig' : '{0} drüber', e0(Math.abs(left)));
 const limPill = g => `<span class="pill ${limState(g.ist, g.goal)}">${limText(g.goal - g.ist)}</span>`;
-function limitCard(m) {
-  const l = goalRows(m).filter(g => g.cat); if (!l.length) return '';
-  return `<section class="card"><div class="between"><h2>${T('Deine Limits')}</h2><button class="link" data-act="goals">${T('Anpassen')}</button></div>${l.map(g => `<button class="li" data-act="sublist" data-v="${esc(g.cat.id)}">${tile(iconOf(g.cat), colOf(g.cat))}<span class="grow"><span class="between"><span class="cut">${esc(g.name)}</span>${limPill(g)}</span><div class="bar"><i class="${limState(g.ist, g.goal)}" style="width:${Math.min(100, Math.max(0, g.ist / Math.max(1, g.goal) * 100))}%"></i></div><div class="sub">${T('{0} von {1}', m0(g.ist), e0(g.goal))}</div></span></button>`).join('')}</section>`;
-}
 /* Beim Eintragen: was vom Limit übrig ist und was nach dieser Buchung bleibt */
 function limHint() {
   const box = $('#flim'); if (!box) return;
@@ -126,45 +121,27 @@ async function saveFix() {
   const l = await bookAuto(); render(); closeSheet(); toast(l.length ? autoText(l) : T('Gespeichert'));
 }
 
-/* ---------- Schnell eintragen und Schlagwörter ---------- */
+/* ---------- Schnell eintragen ---------- */
 function quickRow() {
   if (form.id || form.fix || form.plan || form.ev || form.type !== 'out' || form.cat || form.ref || ui.month !== thisMonth()) return '';
   const l = quick(); if (!l.length) return '';
   return `<span class="lab" style="margin-top:0">${T('Mit einem Tipp eintragen')}</span><div class="qks">${l.map(x => `<button class="qk" data-act="quick" data-v="${esc(x.id)}">${rowTile(x)}<span><span class="cut">${esc(x.note || refName(x))}</span><b class="num">${m2(x.amount)}</b></span></button>`).join('')}</div>`;
 }
-function tagHtml() {
-  const f = form, l = [...new Set([...f.tags, ...allTags()])].slice(0, Math.max(8, f.tags.length));
-  return `<span class="lab">${T('Schlagwörter')}</span><div class="chips">${l.map(t => chip('ftag', t, '# ' + t, f.tags.includes(t))).join('')}${f.newTag == null ? `<button class="chip dash" data-act="ftagnew">${T('+ Neu')}</button>` : ''}</div>${f.newTag == null ? '' : `<div class="own"><label class="lab" for="ftagtext">${T('Neues Schlagwort')}</label><div class="row"><input class="field" id="ftagtext" maxlength="24" autocomplete="off" placeholder="${T('z. B. Umzug')}" value="${esc(f.newTag)}"><button class="btn small" data-act="ftagok">${T('Hinzufügen')}</button></div></div>`}`;
-}
-/* Gleiche Wörter in anderer Schreibweise gelten als dasselbe Schlagwort. */
-function takeTag(name) { const n = (name || '').trim().replace(/^#\s*/, ''); if (!n) return false; const t = allTags().find(x => x.toLowerCase() === n.toLowerCase()) || n; if (!form.tags.some(x => x.toLowerCase() === t.toLowerCase())) form.tags.push(t); form.newTag = null; return true; }
-const tagChips = () => allTags().map(t => chip('tag', t, '# ' + t, t === ui.tag)).join('');
-function tagSheet(t) {
-  edit = { tag: t }; const n = DB.all('tx').filter(x => x.tags?.includes(t)).length;
-  sheet(T('Schlagwort'), `<label class="lab" for="tgn">${T('Name')}${REQ}</label><input class="field" id="tgn" maxlength="24" autocomplete="off" value="${esc(t)}"><p class="sub">${T(n === 1 ? 'Steht an 1 Buchung.' : 'Steht an {0} Buchungen.', n)}</p><div class="err" role="alert"></div><button class="btn" data-act="savetag">${T('Speichern')}</button><button class="btn del" data-act="deltag">${T('Schlagwort entfernen')}</button>`);
-}
-const retag = (from, to) => DB.all('tx').filter(x => x.tags?.includes(from)).map(x => { const tags = [...new Set(x.tags.flatMap(t => t === from ? to ? [to] : [] : [t]))], { tags: _, ...r } = x; return tags.length ? { ...r, tags } : r; });
 
-/* ---------- Startseite ---------- */
-const HOME = {
-  target: [T('Sparziel mit Zeitraum'), m => tgHome(m)],
-  open: [T('Noch einzutragen'), m => openCard(m)], chart: [T('Wohin dein Geld geht'), m => breakdown(m, true)], soon: [T('Kommt noch'), m => m === thisMonth() ? soonCard() : ''], pot: [T('Urlaubskasse'), m => potCard(m)],
-  goals: [T('Ziele'), m => goalCard(m)], limits: [T('Deine Limits'), limitCard], treat: [T('Dein Sparpotenzial'), m => treatCard(m)],
+/* ---------- Übersicht ---------- */
+/* Zeilen der Karte „Im Blick“ */
+const LOOK = {
+  target: [T('Sparziel'), m => m === thisMonth() ? tgRow() : ''], open: [T('Noch einzutragen'), m => openRow(m)],
+  soon: [T('Fixkosten in 30 Tagen'), m => m === thisMonth() ? soonRow() : ''], pot: [T('Urlaubskasse und Events'), m => potRow(m)],
 };
-/* Ziele, Limits und Sparpotenzial stehen in der Auswertung und sind hier erst nach dem Einschalten zu sehen. */
-function homeCfg() { const h = DB.get('meta-home'), off = (Array.isArray(h?.off) ? h.off : []).filter(k => Object.hasOwn(HOME, k)); return { off: h?.v === 21 ? off : [...new Set([...off, 'goals', 'limits', 'treat'])] }; }
+const HOME = { stand: [T('Wo du stehst')], chart: [T('Wohin dein Geld geht')], ...LOOK };
+function homeCfg() { const h = DB.get('meta-home'); return { off: (Array.isArray(h?.off) ? h.off : []).filter(k => Object.hasOwn(HOME, k)) }; }
 function homeSheet() {
   const { off } = homeCfg();
-  sheet(T('Startseite'), `<p class="sub">${T('Wähle, was auf der Startseite steht. Karten ohne Inhalt bleiben unsichtbar.')}</p><div class="card list">${Object.keys(HOME).map(k => `<label class="li"><span class="grow">${HOME[k][0]}</span><input type="checkbox" class="tog" data-home="${k}" ${off.includes(k) ? '' : 'checked'}></label>`).join('')}</div>`);
+  sheet(T('Übersicht anpassen'), `<p class="sub">${T('Schalte aus, was du nicht ständig sehen möchtest. Es geht nichts verloren.')}</p><div class="card list">${Object.keys(HOME).map(k => `<label class="li"><span class="grow">${HOME[k][0]}</span><input type="checkbox" class="tog" data-home="${k}" ${off.includes(k) ? '' : 'checked'}></label>`).join('')}</div>`);
 }
 const saveHome = async c => { await DB.write({ put: [{ id: 'meta-home', t: 'meta', v: 21, ...c }] }); render(); };
 const treatCard = m => { const s = stats(m); return s.want || s.need ? `<section class="card"><h2>${T('Dein Sparpotenzial')}</h2><div class="sub">${T('Was war notwendig, und was hast du dir bewusst gegönnt?')}</div><div class="stat" style="margin-top:12px;grid-template-columns:1fr 1fr"><div>${T('Notwendig')}<b>${m0(s.need)}</b></div><button data-act="want"><span class="lb">${T('Gegönnt')}<span class="chev">›</span></span><b>${m0(s.want)}</b></button></div></section>` : ''; };
-/* Limits haben eine eigene Karte; ist sie ausgeblendet, stehen sie wieder bei den Zielen. */
-function goalCard(m) {
-  const any = goalRows(m).length, goals = goalList(m, homeCfg().off.includes('limits')); if (any && !goals) return '';
-  return `<section class="card"><div class="between"><h2>${T('Ziele')}</h2><button class="link" data-act="goals">${goals ? T('Bearbeiten') : T('Festlegen')}</button></div>${goals || `<div class="sub">${T('Lege fest, wie viel du sparen und höchstens ausgeben möchtest.')}</div>`}</section>`;
-}
-
 /* ---------- Monatsrückblick ---------- */
 const reviewMonth = () => { const m = shiftMonth(thisMonth(), -1); return stats(m).n && !(DB.get('meta-review')?.month >= m) ? m : null; };
 const reviewCard = m => `<button class="card revcard" data-act="review" data-v="${m}"><img src="hamster-${stats(m).left > 0 ? 'satt' : 'muenze'}.jpg" alt=""><span class="grow"><b>${T('Dein {0} ist fertig', mDate(m).toLocaleDateString(LOC, { month: 'long' }))}</b><span class="sub">${T('Schau dir deinen Rückblick an.')}</span></span><span class="chev">›</span></button>`;
@@ -208,7 +185,7 @@ function vSave() {
 const planAct = {
   savemonth: v => { if (v > thisMonth()) return; ui.saveMonth = v; render(); }, saveyear: v => { ui.saveYear = String(+ui.saveYear + +v); render(); },
   addsave: () => openForm({ type: 'save', plan: true, date: today() }), newrate: () => editFix({ id: uid(), t: 'fix', type: 'save', ref: null, amount: null, day: 1, pay: null, from: thisMonth() }),
-  soonall: () => { ui.soonAll = true; render(); }, upopen: () => { ui.upOpen = true; render(); },
+  upopen: () => { ui.upOpen = true; render(); },
   editfix: v => editFix(DB.get(v)), newfix: () => editFix({ id: uid(), t: 'fix', type: 'out', ref: null, amount: null, day: +today().slice(8), pay: null, from: thisMonth() }),
   takefix: v => { const f = learned(thisMonth(), true).find(x => x.id === v), iv = f.every; let m = f.last; while (m < thisMonth()) m = shiftMonth(m, iv); editFix({ id: uid(), t: 'fix', type: 'out', ref: f.ref, amount: f.amount, day: f.day, pay: f.pay, from: iv > 1 ? m : thisMonth(), ...(iv > 1 ? { iv, anchor: m } : {}) }); },
   fixiv: v => { grabFix(); edit.iv = +v; if (+v > 1 && !edit.next) edit.next = today(); drawFix(); },
@@ -217,14 +194,8 @@ const planAct = {
   delfix: async () => { const u = await change({ put: [mute(edit.ref)], del: [edit.id] }); closeSheet(); render(); undoToast(T('Wird nicht mehr eingetragen'), u); },
   keepfix: async v => { const f = DB.get(v), u = await change({ put: [{ ...f, kept: termOf(f).by }] }); render(); undoToast(T('Alles klar, der Vertrag läuft weiter'), u); },
   cancelfix: async v => { const f = DB.get(v), end = termOf(f).end, u = await change({ put: [{ ...f, term: end, renew: 0 }] }); render(); undoToast(T('Wird bis {0} gebucht, danach nicht mehr', dLong(end)), u); if (f.amount > 0) hamster({ img: 'jubel', title: T('Gut gekündigt!'), text: T('Das sind {0} mehr im Jahr für dich.', e0(perMonth(f) * 12)) }); },
-  quick: async v => { const { id, demo, date, tags, at, ...x } = DB.get(v), u = await change({ put: [{ ...x, id: uid(), date: today(), at: Date.now() }] }); closeSheet(); render(); undoToast(T('{0} eingetragen: {1}', x.note || refName(x), e2(x.amount)), u); },
-  again: () => { const { id, demo, at, fix, fixm, auto, tags, ...x } = DB.get(form.id); ui.month = thisMonth(); openForm({ ...x, date: today(), plan: true }); render(); },
-  ftag: v => { form.tags = form.tags.includes(v) ? form.tags.filter(t => t !== v) : [...form.tags, v]; $('#ftags').innerHTML = tagHtml(); },
-  ftagnew: () => { form.newTag = ''; $('#ftags').innerHTML = tagHtml(); $('#ftagtext').focus(); }, ftagok: () => { if (!takeTag(form.newTag)) form.newTag = null; $('#ftags').innerHTML = tagHtml(); },
-  tag: v => { ui.tag = ui.tag === v ? null : v; render(); }, edittag: () => tagSheet(ui.tag),
-  savetag: async () => { const n = $('#tgn').value.trim(); if (!n) return err(T('Bitte gib einen Namen ein.')); const t = allTags().find(x => x !== edit.tag && x.toLowerCase() === n.toLowerCase()) || n; await DB.write({ put: retag(edit.tag, t) }); ui.tag = t; closeSheet(); render(); },
-  deltag: async () => { const u = await change({ put: retag(edit.tag, null) }); ui.tag = null; closeSheet(); render(); undoToast(T('Schlagwort entfernt, die Buchungen bleiben'), u); },
-  hide: () => { HIDE = !HIDE; STORE.setItem('hide', HIDE ? 'on' : 'off'); render(); },
+  quick: async v => { const { id, demo, date, at, ...x } = DB.get(v), u = await change({ put: [{ ...x, id: uid(), date: today(), at: Date.now() }] }); closeSheet(); render(); undoToast(T('{0} eingetragen: {1}', x.note || refName(x), e2(x.amount)), u); },
+  again: () => { const { id, demo, at, fix, fixm, auto, ...x } = DB.get(form.id); ui.month = thisMonth(); openForm({ ...x, date: today(), plan: true }); render(); },
   homecfg: homeSheet, termopen: () => { grabFix(); edit.termOpen = true; drawFix(); },
   review: reviewSheet, reviewdone: async v => { if (!(DB.get('meta-review')?.month >= v)) await DB.write({ put: [{ id: 'meta-review', t: 'meta', month: v }] }); closeSheet(); render(); },
   eicon: v => { edit.icon = v; $('#icos').innerHTML = iconPick(); },

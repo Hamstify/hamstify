@@ -3,12 +3,9 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const F0 = new Intl.NumberFormat(LOC, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const F2 = new Intl.NumberFormat(LOC, { style: 'currency', currency: 'EUR' });
-/* Verborgene Beträge: überall Punkte statt Zahlen, nur Eingabefelder und der Export zeigen echte Werte. */
-let HIDE = STORE.getItem('hide') === 'on';
-const DOTS = F0.format(0).replace('0', '•••');
-const e0 = c => HIDE ? DOTS : F0.format(Math.round(c / 100) || 0), e2 = c => HIDE ? DOTS : F2.format(c / 100);
+const e0 = c => F0.format(Math.round(c / 100) || 0), e2 = c => F2.format(c / 100);
 /* Minusbeträge sind überall rot, damit sie in Listen und Übersichten sofort auffallen. */
-const red = (c, t) => c < 0 && !HIDE ? `<span class="neg">${t}</span>` : t, m0 = c => red(Math.round(c / 100), e0(c)), m2 = c => red(c, e2(c));
+const red = (c, t) => c < 0 ? `<span class="neg">${t}</span>` : t, m0 = c => red(Math.round(c / 100), e0(c)), m2 = c => red(c, e2(c));
 const inp = c => c == null ? '' : (c / 100).toFixed(c % 100 ? 2 : 0).replace('.', DEC);
 const SIGN = `<button type="button" class="ib sign" data-act="sign" aria-label="${T('Vorzeichen wechseln')}">±</button>`;
 const mDate = m => new Date(+m.slice(0, 4), (+m.slice(5, 7) || 1) - 1, 1);
@@ -67,9 +64,9 @@ function breakdown(period, short) {
     title = T('Ausgaben');
   }
   const total = parts.reduce((a, p) => a + p.val, 0), max = Math.max(1, ...parts.map(p => p.val));
-  const all = [...parts].sort((a, b) => b.val - a.val), vis = short && !cat && !ui.catAll ? all.filter((p, i) => i < 4 || p.lim != null) : all;
+  const all = [...parts].sort((a, b) => b.val - a.val), vis = short && !cat && !ui.catAll ? all.filter((p, i) => i < 4) : all;
   const list = vis.map(p => `<button class="li" data-act="${p.act}" data-v="${esc(p.id)}">${tile(p.icon, p.color)}<span class="grow"><span class="lb">${esc(p.label)}${p.lim != null ? limPill({ ist: p.val, goal: p.lim }) : ''}</span><div class="bar"><i style="width:${Math.max(0, p.val / max * 100)}%;background:${p.color}"></i></div></span><b class="num">${m0(p.val)}</b><span class="chev">›</span></button>`).join('');
-  return `<section class="card"><div class="between" style="min-height:44px">${back}<h2 class="grow">${cat ? esc(cat.name) : T('Wohin dein Geld geht')}</h2><div class="span" role="group" aria-label="${T('Darstellung')}">${Object.entries(CHART).map(([v, [l, i]]) => `<button data-act="chart" data-v="${v}" aria-label="${l}" aria-pressed="${v === ui.chart}"><span>${i}</span></button>`).join('')}</div></div>
+  return `<section class="card wo"><div class="between" style="min-height:44px">${back}<h2 class="grow">${cat ? esc(cat.name) : T('Wohin dein Geld geht')}</h2><div class="span" role="group" aria-label="${T('Darstellung')}">${Object.entries(CHART).map(([v, [l, i]]) => `<button data-act="chart" data-v="${v}" aria-label="${l}" aria-pressed="${v === ui.chart}"><span>${i}</span></button>`).join('')}</div></div>
     ${ui.chart === 'pct' ? shares(parts, title) : donut(parts, title, total) + `<div>${list}</div>${vis.length < all.length ? `<button class="link" data-act="catall">${T('{0} weitere anzeigen', all.length - vis.length)}</button>` : ''}`}</section>`;
 }
 const ST = { star: ['ok', T('übertroffen')], ok: ['ok', T('erfüllt')], near: ['near', T('knapp verfehlt')], bad: ['bad', T('verfehlt')], run: ['off', T('läuft noch')], on: ['ok', T('im Rahmen')] };
@@ -90,7 +87,7 @@ function txRow(x) {
   if (x.line) return evRow(x.line);
   if (x.t === 'evtx') return `<button class="li${x.amount < 0 ? ' minus' : ''}" data-act="edit" data-v="${esc(x.id)}">${rowTile(x)}<span class="grow">${esc(refName(x))}<div class="sub">${esc([x.note, ui.tab === 'tx' && DB.get(x.ev)?.name, DB.get(x.pay)?.name].filter(Boolean).join(' · '))}</div></span><b class="num">${m2(x.amount)}</b></button>`;
   const sub = x.type === 'out' && DB.get(x.ref), cat = sub && DB.get(sub.cat);
-  const info = [x.note, x.type === 'in' ? (x.what ? T('Sonstige Einnahme') : T('Einnahme')) : cat?.save && x.amount < 0 ? T('Entnahme') : cat?.name, x.auto && T('automatisch'), ...(x.tags || []).map(t => '# ' + t)].filter(Boolean);
+  const info = [x.note, x.type === 'in' ? (x.what ? T('Sonstige Einnahme') : T('Einnahme')) : cat?.save && x.amount < 0 ? T('Entnahme') : cat?.name, x.auto && T('automatisch')].filter(Boolean);
   const plus = x.type === 'in' && x.amount > 0;
   return `<button class="li${x.amount < 0 ? ' minus' : ''}" data-act="${x.ev ? 'event' : 'edit'}" data-v="${esc(x.ev || x.id)}">${rowTile(x)}<span class="grow">${esc(refName(x))}<div class="sub">${esc(info.join(' · '))}</div></span><b class="num ${plus ? 'good' : ''}">${plus ? '+' : ''}${m2(x.amount)}</b></button>`;
 }
@@ -107,19 +104,28 @@ function heroCard(m) {
   const now = m === thisMonth(), s = stats(m), f = now ? freeMoney() : null, line = (l, v, sign = '−') => v ? `<div class="between sub"><span>${l}</span><span class="num">${sign} ${e0(v)}</span></div>` : '';
   const text = !f ? mName(m) : f.free < 0 ? T('So viel liegst du über deinem Plan.') : f.days > 1 ? T('Etwa {0} pro Tag, noch {1} Tage', e0(f.free / f.days), f.days) : T('Heute ist der letzte Tag des Monats.');
   const calc = f && ui.freeOpen ? `<div class="calc"><div class="between sub"><span>${f.guess ? T('Einnahmen laut Ziel') : T('Einnahmen, auch noch erwartete')}</span><span class="num">${m0(f.income)}</span></div>${line(T('Schon ausgegeben'), f.out)}${line(T('Schon gespart und zurückgelegt'), f.put)}${line(T('Steht noch an'), f.due)}${line(T('Rücklage für spätere Zahlungen'), f.later)}${f.back > 0 ? line(T('Schon zurückgelegt'), f.back, '+') : ''}${line(T('Fehlt bis zum Monatsziel'), f.goal)}<div class="between"><span>${T('Noch frei')}</span><b class="num">${m0(f.free)}</b></div></div>` : '';
-  return `<section class="card hero"><button class="ham" data-act="pantry" aria-label="${T('Vorratskammer')}">${pose(mood(m, f))}</button><div class="top">${f ? T('Noch frei bis Monatsende') : now ? T('Bisheriger Überschuss') : T('Überschuss')}</div><div class="row"><div class="big">${m0(f ? f.free : s.left)}</div><button class="eye" data-act="hide" aria-label="${HIDE ? T('Beträge zeigen') : T('Beträge verbergen')}" aria-pressed="${HIDE}">${glyph(HIDE ? 'eyeoff' : 'eye')}</button></div><div class="sub hint">${text}</div>
-    <div class="pair three"><div>${T('Einnahmen')}<b>${m0(s.in)}</b></div><div>${T('Ausgaben')}<b>${m0(s.out)}</b></div><button data-act="tab" data-v="save"><span class="lb">${T('Gespart')}<span class="chev">›</span></span><b class="${s.save > 0 ? 'good' : ''}">${m0(s.save)}</b></button></div>${potLine(s)}
-    ${now ? `<div class="between foot"><span class="sub">${T('Heute {0} · diese Woche {1}', `<b class="num">${m0(stats(today()).out)}</b>`, `<b class="num">${m0(stats(thisWeek()).out)}</b>`)}</span></div>${f ? `<button class="how between" data-act="freeinfo" aria-expanded="${!!ui.freeOpen}"><span>${T('So wird gerechnet')}</span><span class="chev cv${ui.freeOpen ? ' up' : ''}">›</span></button>` : ''}${calc}` : ''}</section>`;
+  return `<section class="card hero"><button class="ham" data-act="feats" aria-label="${T('Erfolge')}">${pose(mood(m, f))}</button><div class="top">${f ? T('Noch frei bis Monatsende') : now ? T('Bisheriger Überschuss') : T('Überschuss')}</div><div class="row"><div class="big">${m0(f ? f.free : s.left)}</div></div><div class="sub hint">${text}</div>${f ? `<button class="how between" data-act="freeinfo" aria-expanded="${!!ui.freeOpen}"><span>${T('So wird gerechnet')}</span><span class="chev cv${ui.freeOpen ? ' up' : ''}">›</span></button>` : ''}${calc}</section>`;
 }
 const potLine = s => s.pot ? `<div class="sub" style="margin-top:10px">${T(s.pot > 0 ? 'Dazu {0} für Urlaub zurückgelegt' : '{0} aus der Urlaubskasse entnommen', e0(Math.abs(s.pot)))}</div>` : '';
+/* Wo du stehst: drei Zeilen mit Ziel (links) und Abstand zum Vormonat (rechts). Der laufende Monat wird nur bis zum heutigen Tag verglichen. */
+function standCard(m) {
+  const s = stats(m); if (m > thisMonth() || !s.n) return '';
+  const p = shiftMonth(m, -1), run = m === thisMonth(), c = run ? stats(upTo(m)) : s, o = stats(run ? upTo(p) : p), g = goalFor(m) || {}, old = mDate(p).toLocaleDateString(LOC, { month: 'long' });
+  const d = c.in - c.out - (o.in - o.out), lims = goalRows(m).filter(r => r.cat), held = lims.filter(r => r.ist <= r.goal).length, pct = rate(s), used = s.in > 0 && s.out > 0 ? Math.round(s.out / s.in * 100) : null;
+  const diff = (k, up) => { const v = c[k] - o[k]; return !o.n ? '' : Math.abs(v) < 50 ? `<span class="sub">${T('wie im Vormonat')}</span>` : `<span class="dl num ${(v > 0) === up ? 'good' : 'bad'}">${v > 0 ? '▲' : '▼'} ${e0(Math.abs(v))}</span>`; };
+  const goal = (ist, z) => !z ? '' : ist >= z ? T('Ziel erreicht') : T('noch {0} bis zum Ziel', e0(z - ist));
+  const row = (act, v, l, k, up, info, bar) => `<button class="li st" data-act="${act}" data-v="${v}"><span class="grow"><span class="between"><b>${l}</b><b class="num">${m0(s[k])}</b></span><span class="between"><span class="sub">${info}</span>${diff(k, up)}</span>${bar ? `<div class="bar"><i class="ok" style="width:${Math.min(100, Math.max(0, s[k] / bar * 100))}%"></i></div>` : ''}</span></button>`;
+  const head = !o.n ? T('Ab dem zweiten Monat siehst du hier, ob du besser dastehst.') : Math.abs(d) < 500 ? T('Genauso viel übrig wie im {0}', old) : T(d > 0 ? '{0} mehr übrig als im {1}' : '{0} weniger übrig als im {1}', `<b class="num ${d > 0 ? 'good' : 'bad'}">${e0(Math.abs(d))}</b>`, old);
+  return `<section class="card stand"><h2>${T('Wo du stehst')}</h2><p class="${o.n ? 'lead' : 'sub'}">${head}</p>${row('gotx', 'in', T('Einnahmen'), 'in', true, goal(s.in, g.income))}${row('gotx', 'out', T('Ausgaben'), 'out', false, lims.length ? T('{0} von {1} Limits eingehalten', held, lims.length) : used ? T('{0} % deiner Einnahmen', used) : '')}${row('tab', 'save', T('Gespart'), 'save', true, [pct && T('{0} % Sparquote', pct), goal(s.save, g.save)].filter(Boolean).join(' · '), g.save)}${run && o.n && today() !== dayIn(m, 31) ? `<div class="sub fine">${T('Verglichen wird jeweils bis zum {0}. des Monats.', +upTo(m)[1].slice(8))}</div>` : ''}${run ? '' : potLine(s)}</section>`;
+}
 /* Beendete, aber nicht abgeschlossene Events: Ihre Ausgaben sind noch nicht mit der Urlaubskasse verrechnet. */
 const overCards = () => openEvents().filter(e => e.to < today()).map(e => { const n = evPays(e.id).length; return `<section class="card note row"><span class="grow"><b>${T('„{0}“ ist vorbei', esc(e.name))}</b><div class="sub">${n ? T('Schließe es ab, damit {0} verrechnet werden.', e0(evSum(e.id))) : T('Trage die Ausgaben ein oder lösche es.')}</div></span><button class="btn small" data-act="event" data-v="${esc(e.id)}">${T('Ansehen')}</button></section>`; });
-function openCard(m) {
+function openList(m) {
   const open = openAll(m).filter(f => !f.auto); if (!open.length) return '';
   const show = ui.allOpen || open.length <= 6 ? open : open.slice(0, 5), sure = open.filter(f => f.amount != null);
   const info = f => !f.every ? T('{0} · am {1}.', m2(f.amount), f.day) : [f.amount != null ? e2(f.amount) : f.every === 1 ? T('meist rund {0} im Monat', e0(f.avg)) : T('zuletzt rund {0}', e0(f.avg)), (f.every > 1 && RHY[f.every]) || (f.amount != null ? T('sonst um den {0}.', f.day) : '')].filter(Boolean).join(' · ');
   const row = f => { const id = esc(f.id), n = esc(refName(f)); return `<div class="li">${rowTile(f)}<button class="grow" data-act="fixopen" data-v="${id}">${n}<div class="sub">${info(f)}</div></button><button class="btn alt small" data-act="fixskip" data-v="${id}">${T('Auslassen')}</button><button class="btn small" data-act="${f.amount != null ? 'fixadd' : 'fixopen'}" data-v="${id}" aria-label="${T(f.amount != null ? '{0} eintragen' : '{0} mit Betrag eintragen', n)}">${f.amount != null ? '✓' : '+'}</button></div>`; };
-  return `<section class="card"><div class="between" style="min-height:36px"><h2>${T('Noch einzutragen')}</h2>${sure.length > 1 ? `<button class="link" data-act="fixall">${T('Alle eintragen')}</button>` : ''}</div>${show.map(row).join('')}${show.length < open.length ? `<button class="link" data-act="moreopen">${T('{0} weitere anzeigen', open.length - show.length)}</button>` : ''}</section>`;
+  return `${show.map(row).join('')}${show.length < open.length ? `<button class="link" data-act="moreopen">${T('{0} weitere anzeigen', open.length - show.length)}</button>` : ''}${sure.length > 1 ? `<button class="link" data-act="fixall">${T('Alle eintragen')}</button>` : ''}`;
 }
 /* Die ersten Schritte, bis Einnahme, feste Kosten und eine erste Ausgabe da sind */
 function setupCard() {
@@ -136,22 +142,27 @@ function notices(needB) {
   return ui.allNotes || l.length < 2 ? l.join('') : `<div class="stack">${l[0]}</div><button class="link mid notes" data-act="allnotes">${T(l.length === 2 ? '1 weiterer Hinweis' : '{0} weitere Hinweise', l.length - 1)}</button>`;
 }
 function vHome() {
-  const m = ui.month, hasDemo = [...DB.items.values()].some(i => i.demo), { off } = homeCfg(), now = m === thisMonth(), start = now && !hasDemo ? setupCard() : '';
+  const m = ui.month, hasDemo = [...DB.items.values()].some(i => i.demo), { off } = homeCfg(), now = m === thisMonth(), start = now && !hasDemo && MODE !== 'tour' ? setupCard() : '';
   const needB = !hasDemo && DB.get('meta-backup')?.month !== thisMonth() && DB.all('tx').some(x => x.date < thisMonth());
   return monthBar() + (hasDemo ? `<section class="card note row"><span class="grow"><b>${T('Das sind Beispieldaten')}</b><div class="sub">${T('Alle Beträge sind erfunden.')}</div></span><button class="btn small" data-act="cleardemo">${T('Selbst starten')}</button></section>` : '')
-    + heroCard(m) + start + (now ? notices(needB) : '')
-    + Object.keys(HOME).filter(k => !off.includes(k) && !(k === 'chart' && start && !stats(m).out)).map(k => HOME[k][1](m)).join('');
+    + heroCard(m) + start + (now && MODE !== 'tour' ? notices(needB) : '') + (off.includes('stand') ? '' : standCard(m))
+    + (off.includes('chart') || start && !stats(m).out ? '' : breakdown(m, true)) + lookCard(m, off)
+    + (start ? '' : `<button class="link mid" data-act="homecfg">${T('Übersicht anpassen')}</button>`);
 }
-/* Erscheint nur, wenn im Monat m ein Event stattfindet, bezahlt oder abgeschlossen wurde. */
-/* Sparziel und Urlaubskasse lassen sich auf der Startseite zuklappen; der Zustand bleibt auf dem Gerät gemerkt. */
-const SHUT = new Set((STORE.getItem('shut') || '').split(',').filter(Boolean));
-const shutCard = (k, c, pic, name, sub, end = '') => `<section class="card shut ${c}"><button class="row" data-act="cardfold" data-v="${k}" aria-expanded="false">${pic}<span class="grow"><h2>${name}</h2><span class="sub">${sub}</span></span>${end}<span class="chev cv">›</span></button></section>`;
-const openHead = (k, name, link) => `<div class="between ohead"><button class="grow" data-act="cardfold" data-v="${k}" aria-expanded="true"><h2>${name}</h2></button>${link}<button class="chev" data-act="cardfold" data-v="${k}" aria-label="${T('Zuklappen')}"><span class="cv up">›</span></button></div>`;
-function potCard(m) {
+/* Im Blick: je Thema eine Zeile, die zur passenden Seite führt. Ohne Inhalt oder ausgeblendet fehlt sie. */
+const lookRow = (act, v, pic, name, sub, end) => `<button class="li" data-act="${act}" data-v="${v}">${pic}<span class="grow">${name}<div class="sub cut">${sub}</div></span><b class="num">${end}</b><span class="chev">›</span></button>`;
+/* Nur wenn im Monat m ein Event stattfindet, bezahlt oder abgeschlossen wurde */
+function potRow(m) {
   const list = DB.all('event').filter(e => e.from.slice(0, 7) <= m && e.to.slice(0, 7) >= m || e.closed?.date.startsWith(m) || evPays(e.id).some(x => x.date.startsWith(m))).sort((a, b) => a.from.localeCompare(b.from));
-  if (!list.length) return '';
-  if (SHUT.has('pot')) return shutCard('pot', '', tile('suitcase', 'var(--accent)'), T('Urlaubskasse'), list.map(e => esc(e.name)).join(' · '), `<b class="num">${m0(potBalance())}</b>`);
-  return `<section class="card">${openHead('pot', T('Urlaubskasse'), `<button class="link" data-act="tab" data-v="trips">${T('Öffnen ›')}</button>`)}<div class="big2" style="margin:0">${m0(potBalance())}</div><div class="sub" style="margin-bottom:6px">${T('aktuell verfügbar')}</div>${list.map(evRow).join('')}</section>`;
+  return list.length ? lookRow('tab', 'trips', tile('suitcase', 'var(--accent)'), T('Urlaubskasse'), list.map(e => esc(e.name)).join(' · '), m0(potBalance())) : '';
+}
+function openRow(m) {
+  const n = openAll(m).filter(f => !f.auto).length; if (!n) return '';
+  return `<button class="li" data-act="openfold" aria-expanded="${!!ui.openShow}">${tile('check', 'var(--accent)')}<span class="grow">${T('Noch einzutragen')}<div class="sub cut">${T('Kommt bei dir regelmäßig vor')}</div></span><b class="num">${n}</b><span class="chev cv${ui.openShow ? ' up' : ''}">›</span></button>${ui.openShow ? `<div class="fold">${openList(m)}</div>` : ''}`;
+}
+function lookCard(m, off) {
+  const l = Object.keys(LOOK).filter(k => !off.includes(k)).map(k => LOOK[k][1](m)).join('');
+  return l ? `<section class="card look"><h2>${T('Im Blick')}</h2>${l}</section>` : '';
 }
 const backLink = () => `<button class="link" data-act="tab" data-v="${ui.from}">‹ ${{ set: T('Mehr'), rep: T('Auswertung') }[ui.from] || T('Monat')}</button>`;
 function vTrips() {
@@ -181,28 +192,28 @@ function vEvent() {
 function txFiltered() {
   const q = ui.q.trim().toLowerCase();
   return DB.all('tx').filter(x => {
-    if (!q && !ui.tag && !x.date.startsWith(ui.month) || ui.tag && !x.tags?.includes(ui.tag)) return false;
+    if (!q && !x.date.startsWith(ui.month)) return false;
     if (ui.filt === 'in' || ui.filt === 'out' || ui.filt === 'save' ? typ(x) !== ui.filt : ui.filt !== 'all' && (x.need !== ui.filt || isSave(x.ref))) return false;
     const sub = DB.get(x.ref);
-    return !q || [x.note, x.what, ...(x.tags || []), sub?.name, DB.get(sub?.cat)?.name, DB.get(x.pay)?.name, inp(x.amount)].some(v => v && v.toLowerCase().includes(q));
+    return !q || [x.note, x.what, sub?.name, DB.get(sub?.cat)?.name, DB.get(x.pay)?.name, inp(x.amount)].some(v => v && v.toLowerCase().includes(q));
   });
 }
 /* Abgeschlossene Events erscheinen als eine Zeile; ihr nicht gedeckter Rest steckt schon darin. */
-const evLines = () => ui.tag || ui.filt !== 'all' && ui.filt !== 'out' ? [] : closedEvents(ui.q.trim() ? '' : ui.month).filter(e => e.name.toLowerCase().includes(ui.q.trim().toLowerCase())).map(e => ({ line: e, date: e.closed.date }));
+const evLines = () => ui.filt !== 'all' && ui.filt !== 'out' ? [] : closedEvents(ui.q.trim() ? '' : ui.month).filter(e => e.name.toLowerCase().includes(ui.q.trim().toLowerCase())).map(e => ({ line: e, date: e.closed.date }));
 /* Mit Suchbegriff zählen alle Monate und auch die einzelnen Ausgaben der Events. */
 function evHits() {
-  const q = ui.q.trim().toLowerCase(); if (!q || ui.tag || ui.filt !== 'all' && ui.filt !== 'out') return [];
+  const q = ui.q.trim().toLowerCase(); if (!q || ui.filt !== 'all' && ui.filt !== 'out') return [];
   return DB.all('evtx').filter(x => { const e = DB.get(x.ev); return [x.note, refName(x), DB.get(x.pay)?.name, inp(x.amount), !e.closed && e.name].some(v => v && v.toLowerCase().includes(q)); });
 }
 function vTxList() {
   const tx = [...txFiltered().filter(x => !x.ev), ...evHits()], l = [...tx, ...evLines()], q = ui.q.trim();
-  const up = q || ui.tag ? '' : upBlock();
+  const up = q ? '' : upBlock();
   if (!l.length) return up || `<div class="empty">${q ? T('In keinem Monat gefunden.') : T('Keine Buchungen gefunden.')}</div>`;
-  if (!q && !ui.tag) return up + txDays(l);
+  if (!q) return up + txDays(l);
   const out = tx.reduce((a, x) => a + (typ(x) === 'in' || typ(x) === 'save' ? 0 : x.amount), 0);
-  return `${ui.tag ? `<div class="between taghead"><b># ${esc(ui.tag)}</b><button class="link" data-act="edittag">${T('Bearbeiten')}</button></div>` : ''}<div class="between sub"><span>${T(l.length === 1 ? '1 Treffer in allen Monaten' : '{0} Treffer in allen Monaten', l.length)}</span>${out ? `<span class="num">${T('Ausgaben {0}', m0(out))}</span>` : ''}</div>${l.length > 300 ? `<div class="sub">${T('Gezeigt werden die neuesten 300.')}</div>` : ''}` + txDays(l.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 300));
+  return `<div class="between sub"><span>${T(l.length === 1 ? '1 Treffer in allen Monaten' : '{0} Treffer in allen Monaten', l.length)}</span>${out ? `<span class="num">${T('Ausgaben {0}', m0(out))}</span>` : ''}</div>${l.length > 300 ? `<div class="sub">${T('Gezeigt werden die neuesten 300.')}</div>` : ''}` + txDays(l.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 300));
 }
-const vTx = () => `<div id="txmon" ${ui.q.trim() || ui.tag ? 'hidden' : ''}>${monthBar()}</div><input class="field" id="q" type="search" placeholder="${T('In allen Monaten suchen')}" aria-label="${T('Buchungen durchsuchen')}" value="${esc(ui.q)}"><div class="tagbar" style="margin-top:12px">${[['all', T('Alle')], ['in', T('Einnahmen')], ['out', T('Ausgaben')], ['save', T('Sparen')], ...(ui.filt === 'want' ? [['want', T('Gegönnt')]] : [])].map(([v, l]) => chip('filt', v, l, v === ui.filt)).join('')}${tagChips()}</div><div id="txlist">${vTxList()}</div>`;
+const vTx = () => `<div id="txmon" ${ui.q.trim() ? 'hidden' : ''}>${monthBar()}</div><input class="field" id="q" type="search" placeholder="${T('In allen Monaten suchen')}" aria-label="${T('Buchungen durchsuchen')}" value="${esc(ui.q)}"><div class="filts" style="margin-top:12px">${[['all', T('Alle')], ['in', T('Einnahmen')], ['out', T('Ausgaben')], ['save', T('Sparen')], ...(ui.filt === 'want' ? [['want', T('Gegönnt')]] : [])].map(([v, l]) => chip('filt', v, l, v === ui.filt)).join('')}</div><div id="txlist">${vTxList()}</div>`;
 
 const firstMonth = () => DB.all('tx').reduce((a, x) => x.date.slice(0, 7) < a ? x.date.slice(0, 7) : a, thisMonth());
 const delta = (now, old, goodUp) => { const d = now - old; return `<b class="num ${!d ? '' : (d > 0) === goodUp ? 'good' : 'bad'}">${d > 0 ? '▲ +' : d < 0 ? '▼ ' : ''}${e0(d)}</b>`; };
@@ -249,9 +260,9 @@ function vSet() {
   const b = DB.get('meta-backup'), sw = (g, l, input) => `<label class="li">${tile(g, 'var(--ink2)')}<span class="grow">${l}</span>${input}</label>`;
   const lists = [li('basket', 'manage', 'cat', T('Ausgaben-Kategorien'), expCats().filter(c => !c.arch).length), li('chart', 'opencat', saveCat().id, T('Spar-Kategorien'), subsOf(saveCat().id).filter(s => !s.arch && !s.sug).length), li('wallet', 'manage', 'src', T('Einnahmearten'), live('src').length), li('doc', 'manage', 'pay', T('Zahlungsarten'), live('pay').length), li('compass', 'manage', 'evcat', T('Event-Kategorien'), live('evcat').length)];
   const fold = (g, act, l, open, body) => `<button class="li" data-act="${act}" aria-expanded="${!!open}">${tile(g, 'var(--ink2)')}<span class="grow">${l}</span><span class="chev">${open ? '⌃' : '⌄'}</span></button>${open ? body : ''}`;
-  return `<h1>${T('Mehr')}</h1><section class="card list">${li('repeat', 'tab', 'fix', T('Verträge & Abos'), contracts().filter(f => !ended(f, today())).length)}${li('coins', 'tab', 'save', T('Sparen'))}${li('suitcase', 'tab', 'trips', T('Urlaub & Events'))}${li('star', 'goals', '', T('Ziele & Limits'))}${li('leaf', 'pantry', '', T('Vorratskammer'))}</section>
+  return `<h1>${T('Mehr')}</h1><section class="card list">${li('repeat', 'tab', 'fix', T('Verträge & Abos'), contracts().filter(f => !ended(f, today())).length)}${li('coins', 'tab', 'save', T('Sparen'))}${li('suitcase', 'tab', 'trips', T('Urlaub & Events'))}${li('star', 'goals', '', T('Ziele & Limits'))}${li('trophy', 'feats', '', T('Erfolge'))}</section>
     <span class="lab">${T('Deine Daten')}</span><section class="card list">${li('shield', 'export', '', T('Backup sichern'), b ? new Date(b.at).toLocaleDateString(LOC) : T('noch keins'))}${li('repeat', 'import', '', T('Backup wiederherstellen'))}${li('doc', 'excel', '', T('Als Excel exportieren'))}</section><p class="sub">${T('Deine Daten liegen nur auf diesem Gerät. Löschst du die App, sind sie ohne Backup weg.')}</p>
-    <span class="lab">${T('Anpassen')}</span><section class="card list">${fold('basket', 'lists', T('Kategorien und Listen'), ui.lists, `<div class="fold">${lists.join('')}</div>`)}${li('home', 'homecfg', '', T('Startseite'))}${li('book', 'langs', '', T('Sprache'), flag(LANG) + LANGS[LANG].name)}${sw('eyeoff', T('Beträge verbergen'), tog('hideon', HIDE))}${sw('play', T('Start-Animation'), tog('introon', Intro.on()))}${TEST ? '' : li('compass', 'modesheet', '', T('Testmodus'))}</section><input type="file" id="file" accept=".json,application/json" hidden>`;
+    <span class="lab">${T('Anpassen')}</span><section class="card list">${fold('basket', 'lists', T('Kategorien und Listen'), ui.lists, `<div class="fold">${lists.join('')}</div>`)}${li('home', 'homecfg', '', T('Übersicht'))}${li('book', 'langs', '', T('Sprache'), flag(LANG) + LANGS[LANG].name)}${sw('paw', T('Hamster-Momente'), tog('cheeron', cheer.on()))}${sw('play', T('Start-Animation'), tog('introon', Intro.on()))}${li('help', 'tour', '', T('Einführung ansehen'))}${TEST ? '' : li('compass', 'modesheet', '', T('Testmodus'))}</section><input type="file" id="file" accept=".json,application/json" hidden>`;
 }
 /* Beim ersten Öffnen: Die Sprache steht noch nicht fest, deshalb ist diese Seite zweisprachig. */
 const vLang = () => `<div class="welcome"><img src="icon-192.png" alt=""><h1 style="margin-top:20px">Wähle deine Sprache<br><span class="sub" style="font-size:.7em">Choose your language</span></h1>${Object.entries(LANGS).map(([k, l]) => `<button class="btn alt" lang="${k}" data-act="setlang" data-v="${k}">${flag(k)}${l.name}</button>`).join('')}</div>`;
@@ -264,10 +275,7 @@ const modeRows = () => modeRow('mode', 'demo', '<img src="hamster-ziel5.webp" al
   + modeRow('mode', 'neu', '<img src="hamster-ziel1.webp" alt="">', T('Testlauf von null'), T('Wie beim allerersten Öffnen, ganz ohne Daten.'));
 const vMode = () => `<div class="welcome modes"><h1>${T('Womit möchtest du starten?')}</h1>${modeRow('modereal', '', '<img src="icon-192.png" alt="" class="app">', T('Mein Haushaltsbuch'), T('Deine echten Daten'))}<span class="lab">${T('Ausprobieren')}</span>${modeRows()}<p class="sub">${T('Tests laufen getrennt. Deine echten Daten bleiben dabei unverändert.')}</p></div>`;
 const modeSheet = () => sheet(T('Testmodus'), `<p class="sub">${T('Tests laufen getrennt. Deine echten Daten bleiben dabei unverändert.')}</p>${modeRows()}<label class="set"><span class="grow"><b>${T('Auswahl beim Start')}</b><div class="sub">${T('Fragt bei jedem Öffnen, ob du testen möchtest.')}</div></span>${tog('modeask', localStorage.getItem('modeask') !== 'off')}</label>`);
-const testBar = () => { const b = $('#test'); b.hidden = !TEST; b.innerHTML = TEST ? `<span>${MODE === 'demo' ? T('Testmodus') : T('Testlauf von null')}</span><button data-act="modeend">${T('Beenden')}</button>` : ''; };
-function vWelcome() {
-  return `<div class="welcome"><img src="icon-192.png" alt=""><h1 style="margin-top:20px">${T('Willkommen bei Hamstify')}</h1><p class="sub" style="font-size:16px">${T('Trage Einnahmen und Ausgaben selbst ein und sieh jeden Monat, wohin dein Geld geht. Alles bleibt auf diesem Gerät.')}</p><button class="btn" data-act="start">${T('Leer starten')}</button><button class="btn alt" data-act="startdemo">${T('Mit Beispieldaten ansehen')}</button><button class="btn alt" data-act="import">${T('Backup wiederherstellen')}</button><input type="file" id="file" accept=".json,application/json" hidden></div>`;
-}
+const testBar = () => { const b = $('#test'); b.hidden = !TEST; b.innerHTML = TEST ? `<span>${{ demo: T('Testmodus'), neu: T('Testlauf von null'), tour: T('Übung mit Beispielzahlen') }[MODE]}</span><button data-act="${MODE === 'tour' ? 'tourend' : 'modeend'}">${MODE === 'tour' ? T('Überspringen') : T('Beenden')}</button>` : ''; };
 const ICON = { home: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M16 3.5A9 9 0 0 1 20.500 8H16z"/>', tx: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', rep: '<path d="M5 20v-7M12 20V4M19 20v-11"/>', set: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/>' };
 function render(top) {
   testBar();
@@ -276,7 +284,9 @@ function render(top) {
   $('#nav').hidden = !ready;
   $('#main').innerHTML = ready ? ({ home: vHome, tx: vTx, rep: vRep, set: vSet, trips: vTrips, event: vEvent, fix: vFix, save: vSave })[ui.tab]() : CHOSEN ? vWelcome() : vLang();
   const b = (t, l) => `<button data-act="tab" data-v="${t}" ${ui.tab === t || t === ui.from && ['trips', 'event', 'fix', 'save'].includes(ui.tab) ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[t]}</svg>${l}</button>`;
+  if (CHOSEN && !ready) obStart();
   $('#nav').innerHTML = b('home', T('Monat')) + b('tx', T('Buchungen')) + `<button class="add" data-act="add" aria-label="${T('Neue Buchung')}"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span></button>` + b('rep', T('Auswertung')) + b('set', T('Mehr'));
+  Tour.draw();
   if (top) scrollTo(0, 0);
 }
 
@@ -284,10 +294,10 @@ function render(top) {
 let backTo = null;
 function sheet(title, body, back, save) {
   backTo = back || null;
-  $('#sheet').innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="head">${save ? `<button class="link" data-act="close">${T('Abbrechen')}</button><h2>${esc(title)}</h2><button class="link" data-act="${save}">${T('Speichern')}</button>` : `<h2>${esc(title)}</h2><button class="link" data-act="close">${back ? T('Zurück') : T('Schließen')}</button>`}</div>${body}</div>`;
-  $('#sheet').hidden = false; document.body.classList.add('lock');
+  $('#sheet').innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="head">${save ? `<button class="link" data-act="close">${T('Abbrechen')}</button><h2>${esc(title)}</h2><button class="link" data-act="${save}">${T('Speichern')}</button>` : `<h2>${esc(title)}</h2><button class="link" data-act="close">${back ? T('Zurück') : T('Schließen')}</button>`}</div>${Tour.hint()}${body}</div>`;
+  $('#sheet').hidden = false; document.body.classList.add('lock'); Tour.draw();
 }
-function closeSheet() { const b = backTo; backTo = null; form = null; if (b) return b(); $('#sheet').hidden = true; $('#sheet').innerHTML = ''; document.body.classList.remove('lock'); }
+function closeSheet() { const b = backTo; backTo = null; form = null; if (b) return b(); $('#sheet').hidden = true; $('#sheet').innerHTML = ''; document.body.classList.remove('lock'); Tour.draw(); }
 let askDone = null;
 function ask(title, text, yes, danger) {
   $('#ask').innerHTML = `<div class="panel" role="alertdialog" aria-modal="true" aria-label="${esc(title)}" style="padding-top:20px"><h2>${esc(title)}</h2><p class="sub" style="font-size:16px">${esc(text)}</p><button class="btn${danger ? ' danger' : ''}" data-act="yes">${esc(yes)}</button><button class="btn alt" data-act="no">${T('Abbrechen')}</button></div>`;
@@ -311,7 +321,7 @@ const err = m => { const e = $('#sheet .err'); if (e) { e.textContent = m; e.scr
 /* ---------- Buchung erfassen ---------- */
 function openForm(x = {}, back) {
   const date = ui.month === thisMonth() ? today() : ui.month + '-01';
-  form = { type: 'out', date, note: '', pay: null, need: null, amount: null, ref: null, ...x, tags: [...(x.tags || [])], newTag: null };
+  form = { type: 'out', date, note: '', pay: null, need: null, amount: null, ref: null, ...x };
   if (x.t !== 'evtx') form.type = x.type === 'save' ? 'save' : typ(form);
   if (x.id) form.ev = x.t === 'evtx' ? x.ev : null;
   else if (!form.fix && !form.plan) {
@@ -323,7 +333,7 @@ function openForm(x = {}, back) {
   sheet(x.id ? T('Buchung bearbeiten') : T('Neue Buchung'), `<div id="fquick"></div><div id="fev"></div><div id="ftype"></div><div id="fdir"></div><div class="amount">${SIGN}<input id="amt" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${T('Betrag in Euro')}" value="${inp(form.amount)}"><span>€${REQ}</span></div><p class="sub neghint" id="fhint" hidden></p><div class="err" role="alert" style="text-align:center"></div><div id="fpick"></div><div id="flim"></div><div id="frtop"></div>
     <label class="lab" for="fdate">${T('Datum')}${REQ}</label><div class="days"><button class="chip" data-act="fday" data-v="0">${T('Heute')}</button><button class="chip" data-act="fday" data-v="-1">${T('Gestern')}</button><input class="field" type="date" id="fdate" value="${form.date}"></div>
     <label class="lab" for="fnote">${T('Notiz')}</label><input class="field" id="fnote" maxlength="80" autocomplete="off" value="${esc(form.note)}">
-    <div id="fmbtn"></div><div id="fmore"><div id="frmore"><div id="frep"></div></div><div id="fopt"></div><div id="ftags"></div></div>${NOTE}<div class="stick"><button class="btn" data-act="savetx">${T('Speichern')}</button></div>${x.id && x.t === 'tx' ? `<button class="btn alt" data-act="again">${T('Nochmal eintragen')}</button>` : ''}${x.id ? `<button class="btn del" data-act="deltx">${T('Löschen')}</button>` : ''}`, back, 'savetx');
+    <div id="fmbtn"></div><div id="fmore"><div id="frmore"><div id="frep"></div></div><div id="fopt"></div></div>${NOTE}<div class="stick"><button class="btn" data-act="savetx">${T('Speichern')}</button></div>${x.id && x.t === 'tx' ? `<button class="btn alt" data-act="again">${T('Nochmal eintragen')}</button>` : ''}${x.id ? `<button class="btn del" data-act="deltx">${T('Löschen')}</button>` : ''}`, back, 'savetx');
   drawForm(); fitAmt(); markDay(); if (!x.id && !form.fix) $('#amt').focus();
 }
 const fitAmt = () => { const a = $('#amt'); a.style.fontSize = a.value.length > 7 ? '32px' : ''; a.style.width = Math.min(9, Math.max(1, a.value.length) + .4) + 'ch'; markNeg(a); };
@@ -337,7 +347,7 @@ function drawForm() {
   $('#frep').innerHTML = f.ev || f.type !== 'in' && !f.ref ? '' : repHtml(f);
   $('#ftype').innerHTML = f.ev ? '' : seg('ftype', f.type, TYPES);
   $('#fdir').innerHTML = f.type === 'save' && !f.ev ? seg('fdir', '', [['in', T('Zurücklegen')], ['out', T('Entnehmen')]]) : ''; $('#sheet .amount .sign').hidden = f.type === 'save';
-  $('#fquick').innerHTML = quickRow(); $('#ftags').innerHTML = f.ev ? '' : tagHtml();
+  $('#fquick').innerHTML = quickRow();
   let h = '';
   if (f.ev) h = `<span class="lab">${T('Wofür?')}${REQ}</span><div class="chips">${DB.all('evcat').filter(keep).sort(byOrder).map(c => chip('fref', c.id, c.name, c.id === f.ref, colOf(c), iconOf(c))).join('')}</div>`;
   else if (f.type === 'in') h = `<span class="lab">${T('Was für eine Einnahme?')}${REQ}</span><div class="chips">${DB.all('src').filter(keep).sort(byOrder).map(s => chip('fref', s.id, s.name, s.id === f.ref, 'var(--accent)', iconOf(s))).join('')}</div>${DB.get(f.ref)?.other ? `<label class="lab" for="fwhat">${T('Was genau?')}${REQ}</label><input class="field" id="fwhat" maxlength="40" autocomplete="off" placeholder="${T('z. B. eBay-Verkauf')}" value="${esc(f.what)}">` : ''}`;
@@ -355,7 +365,7 @@ function drawForm() {
   }
   /* Bei Einnahmen, Sparen und festen Kosten ist „Wie oft?“ wichtig, sonst steht es bei „Mehr Angaben“. */
   const front = f.type !== 'out' || f.fix || DB.get(f.ref)?.kind === 'fix'; (front ? $('#frtop') : $('#frmore')).append($('#frep'));
-  const info = [!front && f.ref && repOf(f) !== 'once' && RHYB[+repOf(f) || 1], f.type === 'out' && !f.ev && f.need && (f.need === 'want' ? T('Gegönnt') : T('Notwendig')), f.type === 'out' && (f.payMisc ? f.payText : DB.get(f.pay)?.name), ...f.tags.map(t => '# ' + t)].filter(Boolean).join(' · ');
+  const info = [!front && f.ref && repOf(f) !== 'once' && RHYB[+repOf(f) || 1], f.type === 'out' && !f.ev && f.need && (f.need === 'want' ? T('Gegönnt') : T('Notwendig')), f.type === 'out' && (f.payMisc ? f.payText : DB.get(f.pay)?.name)].filter(Boolean).join(' · ');
   $('#fmbtn').innerHTML = `<button class="moreb" data-act="fmore" aria-expanded="${ui.more}"><span>${ui.more ? T('Weniger Angaben') : T('Mehr Angaben')}</span><span class="sub cut">${esc(info)}</span><span class="chev">${ui.more ? '⌃' : '⌄'}</span></button>`; $('#fmore').hidden = !ui.more;
   $('#fpick').innerHTML = h; markNeg($('#amt')); limHint();
   $('#fopt').innerHTML = (f.type === 'out' ? (f.ev ? '' : `<span class="lab">${T('Notwendig oder gegönnt?')}</span><div class="chips">${chip('fneed', 'need', T('Notwendig'), f.need === 'need')}${chip('fneed', 'want', T('Gegönnt'), f.need === 'want')}</div>`) + `${payHtml(f)}` : '');
@@ -416,7 +426,6 @@ async function saveTx() {
   if (f.fix) x.fix = f.fix; if (f.fixm) x.fixm = f.fixm; if (f.auto) x.auto = true;
   if (!out && DB.get(f.ref).other) { x.what = f.what.trim(); if (!x.what) return err(T('Bitte trage ein, was genau es für eine Einnahme ist.')); }
   if (out && !own && DB.get(f.ref).sug) put.push({ ...DB.get(f.ref), sug: false });
-  if (f.newTag) takeTag(f.newTag); if (f.tags.length) x.tags = f.tags;
   put.push(x);
   const rep = repOf(f), mon = !f.fix && rep !== 'once', iv = +rep || 1;
   if (mon) { const t = { id: uid(), t: 'fix', type: x.type, ref: x.ref, amount: x.amount, day: +date.slice(8), pay: x.pay, ...(out ? { need: x.need } : {}), ...(x.note ? { note: x.note } : {}), from: date.slice(0, 7), auto: true, ...(iv > 1 ? { iv, anchor: date.slice(0, 7) } : {}), ...(x.what ? { what: x.what } : {}) }; x.fix = t.id; x.fixm = t.from; put.push(t); }
@@ -564,7 +573,7 @@ async function importData(file) {
   await DB.write({ clear: true, put: [...j.items.filter(i => !ids.has(i.id)), ...add, { id: 'meta-start', t: 'meta' }] });
   await syncLang(); await bookAuto(); Object.assign(ui, { tab: 'home', drill: null, cmp: null, cmpCat: null }); render(true); toast(T('Backup wiederhergestellt')); await celebrate();
 }
-const begin = async extra => { const refs = new Set(extra.map(i => i.ref)), base = defaultItems().map(({ sug, ...i }) => sug && !refs.has(i.id) ? { ...i, sug } : i), add = missingItems([...base, ...extra]), ids = new Set(add.map(i => i.id)); await DB.write({ put: [...base.filter(i => !ids.has(i.id)), ...add, { id: 'meta-start', t: 'meta' }, { id: 'meta-lang', t: 'meta', lang: LANG }, ...extra] }); navigator.storage?.persist?.(); render(true); };
+const begin = async extra => { const refs = new Set(extra.map(i => i.ref)), base = defaultItems().map(({ sug, ...i }) => sug && !refs.has(i.id) ? { ...i, sug } : i), add = missingItems([...base, ...extra]), ids = new Set(add.map(i => i.id)); await DB.write({ put: [...base.filter(i => !ids.has(i.id)), ...add, { id: 'meta-start', t: 'meta' }, { id: 'meta-lang', t: 'meta', lang: LANG }, ...extra] }); STORE.setItem('begun', '1'); navigator.storage?.persist?.(); render(true); };
 
 /* ---------- Aktionen ---------- */
 const act = {
@@ -572,8 +581,8 @@ const act = {
   langs: langSheet, setlang: v => { if (v === LANG && CHOSEN) return closeSheet(); if (MODE === 'demo') sessionStorage.setItem('fill', 'demo'); sessionStorage.setItem('mode', MODE); STORE.setItem('lang', v); sessionStorage.setItem('nointro', '1'); location.reload(); },
   mode: v => Mode.go(v, true), modeon: v => Mode.go(v), modesheet: modeSheet, modereal: () => { sessionStorage.setItem('mode', 'real'); asking = false; $('#main').innerHTML = ''; boot(); },
   modeend: () => Mode.go('real'),
-  start: () => begin([]), startdemo: () => begin(demoItems()),
-  tab: v => { if (['trips', 'fix', 'save'].includes(v) && ['home', 'set', 'rep'].includes(ui.tab)) ui.from = ui.tab; if (v === 'save') openSave(); ui.tab = v; ui.tg = null; ui.tag = null; ui.drill = null; ui.allNotes = ui.catAll = false; render(true); },
+  start: () => begin([]), ...tourAct,
+  tab: v => { if (['trips', 'fix', 'save'].includes(v) && ['home', 'set', 'rep'].includes(ui.tab)) ui.from = ui.tab; if (v === 'save') openSave(); ui.tab = v; ui.tg = null; ui.drill = null; ui.allNotes = ui.catAll = false; render(true); },
   month: v => { ui.month = shiftMonth(ui.month, +v); render(); },
   year: v => { ui.year = String(+ui.year + +v); ui.sel = null; render(); },
   selmonth: v => { ui.sel = ui.sel === +v ? null : +v; render(); },
@@ -584,7 +593,7 @@ const act = {
   cmpmode: v => { ui.cmpMode = v; ui.cmp = null; render(); }, cmpcat: v => { ui.cmpCat = v || null; render(); },
   sublist: listSheet,
   addin: () => openForm({ type: 'in' }), catall: () => { ui.catAll = true; render(); }, allnotes: () => { ui.allNotes = true; render(); }, lists: () => { ui.lists = !ui.lists; render(); },
-  want: () => { ui.tab = 'tx'; ui.filt = 'want'; ui.q = ''; ui.tag = null; render(true); }, pantry: pantrySheet, hmclose: hamsterBye,
+  want: () => { ui.tab = 'tx'; ui.filt = 'want'; ui.q = ''; render(true); }, feats: featSheet, featall: featAll, hmclose: hamsterBye,
   fall: () => { form.allCat = true; drawForm(); },
   fmore: () => { ui.more = !ui.more; STORE.setItem('more', ui.more ? 'on' : 'off'); drawForm(); }, fday: v => { $('#fdate').value = addDays(today(), +v); markDay(); limHint(); }, frepmore: () => { form.repMore = true; drawForm(); },
   add: () => openForm(), edit: v => { const x = DB.get(v); if (x.t === 'evtx' && DB.get(x.ev).closed) return toast(T('Öffne das Event zuerst wieder, um etwas zu ändern.')); openForm(x); }, close: closeSheet, yes: () => endAsk(true), no: () => endAsk(false),
@@ -617,7 +626,8 @@ const act = {
   fixall: async () => { const l = openAll(ui.month).filter(f => f.amount != null && !f.auto); if (!await ask(T('Alle eintragen?'), T('{0}. Alles mit dem üblichen Betrag.', l.map(refName).join(', ')), T('{0} Buchungen eintragen', l.length))) return; const u = await change({ put: l.map(f => fixTx(f, ui.month)) }); render(); undoToast(T('Alle eingetragen'), u); },
   fixskip: async v => { const u = await change({ put: [{ id: `skip-${ui.month}-${v}`, t: 'skip', ...(openItem(v).demo ? { demo: true } : {}) }] }); render(); undoToast(T('Für diesen Monat ausgelassen'), u); },
   fixopen: v => { const f = openItem(v), { id, ...x } = fixTx(f, ui.month); if (f.every) x.plan = true; if (f.amount == null) x.date = today(); openForm(x); },
-  cardfold: k => { SHUT.has(k) ? SHUT.delete(k) : SHUT.add(k); STORE.setItem('shut', [...SHUT].join()); render(); },
+  openfold: () => { ui.openShow = !ui.openShow; render(); },
+  gotx: v => { ui.tab = 'tx'; ui.filt = v; ui.q = ''; render(true); },
   freeinfo: () => { ui.freeOpen = !ui.freeOpen; render(); },
   sortmode: v => { sorting = !sorting; TITLE[v] ? manage(v) : openCat(v); },
   move: async (v, el) => {
@@ -647,7 +657,7 @@ const act = {
   delnm: async () => { if (!await ask(T('Löschen?'), T('„{0}“ wird entfernt.', edit.name), T('Löschen'), true)) return; await DB.write(edit.t === 'sub' && isDefault(edit) ? { put: [{ ...DB.get(edit.id), sug: true }] } : { del: [edit.id, ...DB.all('sub').filter(s => s.cat === edit.id).map(s => s.id)] }); render(); closeSheet(); },
   goals: goalsSheet, savegoals: saveGoals,
   cleardemo: async () => { if (!await ask(T('Beispieldaten löschen?'), T('Kategorien und deine eigenen Einträge bleiben erhalten.'), T('Löschen'), true)) return; const gone = [...DB.items.values()].filter(i => i.demo || i.id === 'meta-wins'), rest = [...DB.items.values()].filter(i => !i.demo && i.id !== 'meta-wins'); await DB.write({ del: gone.map(i => i.id), put: unusedSubs(rest) }); ui.cmp = null; render(true); toast(T('Bereit für deine eigenen Zahlen')); },
-  event: v => { if (!['trips', 'event'].includes(ui.tab)) ui.from = 'home'; ui.tag = null; ui.tab = 'event'; ui.ev = v; ui.evCat = null; if (!$('#sheet').hidden) closeSheet(); render(true); },
+  event: v => { if (!['trips', 'event'].includes(ui.tab)) ui.from = 'home'; ui.tab = 'event'; ui.ev = v; ui.evCat = null; if (!$('#sheet').hidden) closeSheet(); render(true); },
   evcat: v => { ui.evCat = ui.evCat === v ? null : v; render(); },
   newevent: () => { eventSheet(); }, editevent: () => eventSheet(DB.get(ui.ev)), saveevent: saveEvent, delevent: delEvent, closeevent: closeEvent, reopen: reopenEvent, potedit: potSheet, savepot: savePot,
   excel: excelSheet, xlkind: v => { xl.kind = v; drawExcel(); }, xlsave: async () => { if (await shareFile(exportBook(xlPeriod()))) { closeSheet(); toast(T('Excel-Datei erstellt')); } },
@@ -665,21 +675,20 @@ async function run(el) {
 document.addEventListener('click', e => {
   if (e.target.id === 'sheet') { backTo = null; return closeSheet(); }
   if (e.target.id === 'ask') return endAsk(false);
-  const el = e.target.closest('[data-act]'); if (el) run(el);
+  const el = e.target.closest('[data-act]'); if (el && !Tour.blocks(el)) run(el);
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && $('.burst')) return burstBye();
   if (e.key === 'Escape') return $('#ask').hidden ? $('#sheet').hidden || closeSheet() : endAsk(false);
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('svg [data-act]')) { e.preventDefault(); run(e.target); }
 });
-document.addEventListener('input', e => { if (e.target.id === 'amt') { fitAmt(); limHint(); } if (e.target.id === 'famt') { markNeg(e.target); shareHint(); } if (e.target.id === 'ftagtext') form.newTag = e.target.value; if (e.target.id === 'fnewsub') form.newSub = e.target.value; if (e.target.id === 'fpaytext') { form.payText = e.target.value; form.setPay = true; document.querySelectorAll('[data-act=fpayname]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v.toLowerCase() === form.payText.trim().toLowerCase())); } if (e.target.id === 'fwhat') form.what = e.target.value; if (e.target.id === 'q') { ui.q = e.target.value; $('#txmon').hidden = !!ui.q.trim() || !!ui.tag; $('#txlist').innerHTML = vTxList(); } });
+document.addEventListener('input', e => { if (e.target.id === 'amt') { fitAmt(); limHint(); } if (e.target.id === 'famt') { markNeg(e.target); shareHint(); } if (e.target.id === 'fnewsub') form.newSub = e.target.value; if (e.target.id === 'fpaytext') { form.payText = e.target.value; form.setPay = true; document.querySelectorAll('[data-act=fpayname]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v.toLowerCase() === form.payText.trim().toLowerCase())); } if (e.target.id === 'fwhat') form.what = e.target.value; if (e.target.id === 'q') { ui.q = e.target.value; $('#txmon').hidden = !!ui.q.trim(); $('#txlist').innerHTML = vTxList(); } });
 document.addEventListener('change', e => {
   if (e.target.id === 'xlp') { xl[xl.kind] = e.target.value; drawExcel(); }
   if (e.target.id === 'fref') { grabFix(); edit.pay = $('#fxpay')?.value || null; edit.note = $('#fxnote')?.value ?? edit.note; edit.ref = e.target.value || null; $('#fixref').innerHTML = fixRef(); drawFix(); }
   if (['fterm', 'fnotice', 'frenew', 'fnext', 'fspread'].includes(e.target.id)) { grabFix(); if (e.target.id === 'fspread' || e.target.id === 'fnext') shareHint(); else $('#fixend').innerHTML = fixEnd(); }
   if (e.target.id === 'fdate') { limHint(); markDay(); }
   if (e.target.id === 'cheeron') cheer.set(e.target.checked);
-  if (e.target.id === 'hideon') planAct.hide();
   if (e.target.dataset.home) { const c = homeCfg(), k = e.target.dataset.home; c.off = e.target.checked ? c.off.filter(x => x !== k) : [...c.off, k]; saveHome(c).catch(console.error); }
   if (e.target.id === 'fpaytext' || e.target.id === 'fnewsub') return;
   if (e.target.id === 'modeask') Mode.setAsk(e.target.checked);
@@ -696,7 +705,9 @@ function greet(n = 0) { if (!$('#intro').hidden && n < 40) return setTimeout(gre
 const boot = () => DB.open().then(async () => {
   if (FILL) await DB.write({ clear: true }); if (!CHOSEN) return render();
   if (MODE === 'demo' && !DB.get('meta-start')) await begin(testItems());
-  if (DB.get('meta-start')) { await syncLang(); const put = missingItems([...DB.items.values()]); if (put.length) await DB.write({ put }); const l = await bookAuto(); if (l.length) toast(autoText(l)); } render(); greet(); }).catch(() => { $('#main').innerHTML = `<div class="empty">${T('Der Speicher auf diesem Gerät ist nicht verfügbar. Bitte schließe die App und öffne sie erneut.')}</div>`; $('#nav').hidden = true; });
+  if (MODE === 'tour' && !DB.get('meta-start')) await begin(tourItems());
+  if (BEGIN && !DB.get('meta-start')) await begin([]);
+  if (DB.get('meta-start')) { STORE.setItem('begun', '1'); await syncLang(); const put = missingItems([...DB.items.values()]); if (put.length) await DB.write({ put }); const l = await bookAuto(); if (l.length && MODE !== 'tour') toast(autoText(l)); } render(); greet(); }).catch(() => { $('#main').innerHTML = `<div class="empty">${T('Der Speicher auf diesem Gerät ist nicht verfügbar. Bitte schließe die App und öffne sie erneut.')}</div>`; $('#nav').hidden = true; });
 asking ? render() : boot();
 if ('serviceWorker' in navigator && (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1' || location.search === '?sw')) {
   let had = !!navigator.serviceWorker.controller;

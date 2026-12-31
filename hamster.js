@@ -41,26 +41,47 @@ function hamster({ img, title, text, feed }) {
   box.innerHTML = `${feed ? '' : `<div class="rain" aria-hidden="true">${[...Array(12)].map((_, i) => `<i style="left:${4 + i * 8}%;animation-delay:${(i * 7 % 12) * 70}ms"></i>`).join('')}</div>`}<button class="hm${feed ? ' feed' : ''}" data-act="hmclose">${pose(img)}${feed ? '<span class="bite" aria-hidden="true"><i></i><i></i><i></i></span>' : ''}<span><b>${title}</b><span>${text}</span></span></button>`;
   box.hidden = false; document.body.classList.add('cheer'); cheerT = setTimeout(hamsterBye, 5200);
 }
-function hamsterBye() { clearTimeout(cheerT); $('#hm').hidden = true; $('#hm').innerHTML = ''; document.body.classList.remove('cheer'); }
+function hamsterBye() { clearTimeout(cheerT); $('#hm').hidden = true; $('#hm').innerHTML = ''; document.body.classList.remove('cheer'); if (Tour.on) Tour.place(); }
 /* Läuft nach jeder Änderung. Beim allerersten Mal gilt alles Bisherige als schon gefeiert. */
 async function celebrate() {
   if (!DB.dirty || !DB.get('meta-start') || !$('#sheet').hidden || !$('#ask').hidden || !$('#intro').hidden || $('.burst')) return;
   DB.dirty = false;
   if (await tgCheck()) return; DB.dirty = false;
-  const fed = tgFed(), all = wins(), old = DB.get('meta-wins'), fresh = old ? all.filter(w => !old.got.includes(w.key)) : [];
+  const fed = tgFed(); if (MODE === 'tour') return fed && hamster(fed);
+  const all = wins(), old = DB.get('meta-wins'), fresh = old ? all.filter(w => !old.got.includes(w.key)) : [];
   if (old && !fresh.length) return fed && hamster(fed);
   const top = fresh.sort((a, b) => b.rank - a.rank)[0], show = top && (top.rank >= 3 || old.day !== today());
   await DB.write({ put: [{ id: 'meta-wins', t: 'meta', got: [...new Set([...(old?.got || []), ...all.map(w => w.key)])], day: show ? today() : old?.day || null }] });
   DB.dirty = false; if (show || fed) hamster(show ? top : fed);
 }
-/* Vorratskammer: was schon geschafft ist, in Zahlen */
-function pantrySheet() {
-  const p = pantry(), next = SUMS.find(n => n > p.sum), prev = [...SUMS].reverse().find(n => n <= p.sum) || 0, got = SUMS.filter(n => n <= p.sum);
-  const box = (g, col, v, l) => `<div class="rv">${tile(g, col)}<b>${v}</b><div class="sub">${l}</div></div>`;
-  sheet(T('Vorratskammer'), `<div class="pantry">${pose('vorrat')}<div class="sub">${T('Insgesamt gespart')}</div><div class="big">${m0(p.sum)}</div>${next ? `<div class="bar wide"><i class="ok" style="width:${Math.min(100, Math.max(0, (p.sum - prev) / (next - prev) * 100))}%"></i></div><div class="sub">${T('Noch {0} bis {1}', e0(next - p.sum), e0(next))}</div>` : ''}</div>
-    ${got.length ? `<div class="coins">${got.map(n => `<span class="coin">${F0.format(n / 100)}</span>`).join('')}</div>` : ''}
-    <div class="rvs">${box('star', 'var(--c2)', p.goals.length, T('Mal das Monatsziel geschafft'))}${box('leaf', 'var(--c1)', p.plus, T('Monate im Plus'))}${box('doc', 'var(--c7)', p.weeks, T('Wochen dabei'))}${p.best ? box('chart', 'var(--accent)', e0(p.by[p.best].save), T('Bester Sparmonat: {0}', mName(p.best))) : box('suitcase', 'var(--c5)', p.trips.length, T('Reisen aus der Kasse bezahlt'))}</div>
-    ${tgDone()}<label class="set"><span class="grow"><b>${T('Hamster-Momente')}</b><div class="sub">${T('Der Hamster freut sich kurz mit, wenn du etwas geschafft hast.')}</div></span>${tog('cheeron', cheer.on())}</label>`);
+/* Erfolge: Besonderes mit Datum, rein aus den Buchungen gelesen. Eine spätere Entnahme nimmt keinen Erfolg zurück. */
+function feats(p) {
+  const l = [], day = {}; let sum = 0, peak = 0, plus = 0;
+  for (const x of DB.all('tx')) { const s = x.type === 'out' && x.date <= today() && DB.get(x.ref); if (s?.kind === 'save' && !s.pot) day[x.date] = (day[x.date] || 0) + x.amount; }
+  for (const d of Object.keys(day).sort()) {
+    sum += day[d]; const n = SUMS.filter(v => v > peak && v <= sum).pop();
+    if (n) l.push({ date: d, img: 'vorrat', g: 'coins', col: 'var(--accent)', name: T('{0} gespart', e0(n)) }); peak = Math.max(peak, sum);
+  }
+  for (const m of Object.keys(p.by).sort()) if (m < thisMonth() && p.by[m].left > 0 && PLUS.includes(++plus)) l.push({ date: shiftMonth(m, 1) + '-01', img: 'jubel', g: 'leaf', col: 'var(--c1)', name: T('{0} Monate im Plus', plus) });
+  p.trips.forEach(e => l.push({ date: e.closed.date, img: 'koffer', g: 'suitcase', col: 'var(--c5)', name: T('{0} bezahlt', esc(e.name)), sub: T('Urlaubskasse'), val: e0(evSum(e.id)) }));
+  DB.all('target').filter(t => t.done && !t.early).forEach(t => l.push({ date: t.done, img: 'jubel', g: 'star', col: 'var(--c2)', name: T('{0} zusammengespart', esc(tgName(t))), val: e0(t.goal) }));
+  if (Object.values(p.by).filter(m => m.save > 0).length > 2) l.push({ date: p.best === thisMonth() ? today() : p.best + '-31', month: p.best, img: 'jubel', g: 'chart', col: 'var(--c2)', name: T('Bester Sparmonat'), val: e0(p.by[p.best].save) });
+  const s = SUMS.find(n => n > peak), k = PLUS.find(n => n > plus), next = [
+    s && { part: Math.max(0, sum) / s, g: 'coins', col: 'var(--accent)', name: peak < SUMS[0] ? T('Die ersten {0} sparen', e0(s)) : T('{0} gespart', e0(s)), rest: T('Noch {0}', e0(s - sum)) },
+    k && { part: plus / k, g: 'leaf', col: 'var(--c1)', name: T('{0} Monate im Plus', k), rest: k - plus === 1 ? T('Noch 1 Monat') : T('Noch {0} Monate', k - plus) },
+  ].filter(Boolean).sort((a, b) => b.part - a.part)[0];
+  return { l: l.sort((a, b) => b.date.localeCompare(a.date)), next };
 }
+/* Beim Öffnen der neueste Erfolg, genau ein nächster und höchstens sechs ältere */
+function featSheet(all) {
+  const { l, next } = feats(pantry()), [top, ...old] = l, show = all === true || old.length < 8 ? old : old.slice(0, 6), years = {};
+  const when = (x, y) => x.month ? mDate(x.month).toLocaleDateString(LOC, { month: 'long', ...y }) : new Date(x.date + 'T12:00').toLocaleDateString(LOC, { day: 'numeric', month: 'long', ...y });
+  show.forEach(x => (years[x.date.slice(0, 4)] ||= []).push(x));
+  sheet(T('Erfolge'), `<section class="card hero feat">${pose(top?.img || 'winkt')}${top ? `<div class="sub">${T('Zuletzt geschafft')}</div><div class="big">${top.name}</div><div class="sub">${top.val ? top.val + ' · ' : ''}${when(top, { year: 'numeric' })}</div>` : `<div class="big">${T('Hier sammelt dein Hamster Erfolge')}</div><div class="sub">${T('Sie entstehen von selbst aus deinen Buchungen.')}</div>`}</section>
+    ${next ? `<section class="card row">${tile(next.g, next.col)}<span class="grow"><span class="sub">${T('Als Nächstes')}</span><br><b>${next.name}</b></span><span class="sub num">${next.rest}</span></section>` : ''}
+    ${Object.keys(years).sort().reverse().map(y => `<span class="lab">${y}</span><section class="card list">${years[y].map(x => `<div class="li">${tile(x.g, x.col)}<span class="grow">${x.name}<div class="sub">${x.sub ? x.sub + ' · ' : ''}${when(x)}</div></span>${x.val ? `<b class="num">${x.val}</b>` : ''}</div>`).join('')}</section>`).join('')}
+    ${show.length < old.length ? `<button class="link featmore" data-act="featall">${T('{0} weitere anzeigen', old.length - show.length)}</button>` : ''}`);
+}
+function featAll() { const y = $('.panel').scrollTop; featSheet(true); $('.panel').style.animation = 'none'; $('.panel').scrollTop = y; }
 /* Der Hamster auf der Kopfkarte schaut je nach Lage anders, aber nie vorwurfsvoll. */
 function mood(m, f) { const s = stats(m), g = goalFor(m)?.save; return g && s.save >= g ? 'vorrat' : m < thisMonth() ? s.left > 0 ? 'jubel' : 'notiz' : f?.free < 0 ? 'notiz' : 'winkt'; }

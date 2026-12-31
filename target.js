@@ -20,19 +20,18 @@ function tgInfo(t) {
   if (d === 0) return T('Heute ist der letzte Tag, es fehlen {0}.', tgRest(rest));
   return d > 45 ? T('Noch {0} Monate, etwa {1} im Monat reichen.', n, e0(Math.ceil(rest / n / 100) * 100)) : T(d === 1 ? 'Noch 1 Tag, es fehlen {1}.' : 'Noch {0} Tage, es fehlen {1}.', d, tgRest(rest));
 }
-function tgCard(t, fold) {
+function tgCard(t) {
   const p = tgPct(t), id = esc(t.id), over = tgDays(t) < 0, rate = contracts().find(f => f.ref === t.ref && !ended(f, today()));
   const edit = `<button class="link" data-act="tgedit" data-v="${id}">${T('Bearbeiten')}</button>`;
-  if (fold && SHUT.has('target')) return shutCard('target', 'hero', `<img src="hamster-ziel${tgStage(p)}.webp" alt="">`, esc(tgName(t)), over ? T('Die Zeit ist um') : T('{0} von {1}', m0(tgSum(t)), e0(t.goal)), `<b class="num">${p} %</b>`);
-  return `<section class="card hero tgt">${fold ? openHead('target', esc(tgName(t)), edit) : `<div class="between"><h2>${esc(tgName(t))}</h2>${edit}</div>`}
+  return `<section class="card hero tgt"><div class="between"><h2>${esc(tgName(t))}</h2>${edit}</div>
     <div class="row">${tgHam(p)}<div class="grow"><div class="big">${p} %</div><div class="sub">${T('{0} von {1}', `<b class="num">${m0(tgSum(t))}</b>`, `<span class="num">${e0(t.goal)}</span>`)}</div><div class="bar wide" role="img" aria-label="${T('{0} % geschafft', p)}"><i class="ok" style="width:${p}%"></i></div><div class="sub">${T('bis {0}', dLong(tgEnd(t)))}</div></div></div>
     <p class="sub">${tgInfo(t)}</p><div class="duo">${over ? `<button class="btn" data-act="tgmore" data-v="${id}">${T('Verlängern')}</button><button class="btn alt" data-act="tgstop" data-v="${id}">${T('Abschließen')}</button>`
       : `<button class="btn" data-act="tgfeed" data-v="${id}">${T('Füttern')}</button>${rate ? `<button class="btn alt" data-act="editfix" data-v="${esc(rate.id)}">${T('Sparrate {0}', e0(rate.amount))}</button>` : `<button class="btn alt" data-act="tgauto" data-v="${id}">${T('+ Sparrate')}</button>`}`}</div></section>`;
 }
-/* Startseite: das Ziel, das zuerst fällig ist; weitere stehen auf der Sparseite. */
-function tgHome(m) {
-  const l = m === thisMonth() ? tgs() : []; if (!l.length) return '';
-  return tgCard(l[0], true) + (l.length > 1 ? `<button class="link mid notes" data-act="tab" data-v="save">${T(l.length === 2 ? '1 weiteres Sparziel' : '{0} weitere Sparziele', l.length - 1)}</button>` : '');
+/* Übersicht: das Ziel, das zuerst fällig ist; weitere stehen auf der Sparseite. */
+function tgRow() {
+  const l = tgs(), t = l[0]; if (!t) return '';
+  const p = tgPct(t); return lookRow('tab', 'save', `<img class="lham" src="hamster-ziel${tgStage(p)}.webp" alt="">`, esc(tgName(t)), tgDays(t) < 0 ? T('Die Zeit ist um') : T('{0} von {1}', m0(tgSum(t)), e0(t.goal)) + (l.length > 1 ? ' · ' + T(l.length === 2 ? '1 weiteres Sparziel' : '{0} weitere Sparziele', l.length - 1) : ''), p + ' %');
 }
 
 /* ---------- Anlegen und Ändern ---------- */
@@ -144,5 +143,3 @@ function coinShow(cv, ham) {
   };
   requestAnimationFrame(step);
 }
-/* Vorratskammer: geschaffte Sparziele */
-const tgDone = () => { const l = DB.all('target').filter(t => t.done && !t.early).sort((a, b) => b.done.localeCompare(a.done)); return l.length ? `<section class="card" style="margin-top:20px"><h2>${T('Geschaffte Sparziele')}</h2>${l.map(t => `<div class="li">${tile('star', 'var(--c2)')}<span class="grow">${esc(tgName(t))}<div class="sub">${dLong(t.done)}</div></span><b class="num">${e0(t.goal)}</b></div>`).join('')}</section>` : ''; };

@@ -44,12 +44,10 @@ const GLYPH = {
   paw: 'M4.1 11a1.5 2 0 1 0 3.0 0a1.5 2 0 1 0 -3.0 0M8.1 6.4a1.5 2.2 0 1 0 3.0 0a1.5 2.2 0 1 0 -3.0 0M12.9 6.4a1.5 2.2 0 1 0 3.0 0a1.5 2.2 0 1 0 -3.0 0M16.9 11a1.5 2 0 1 0 3.0 0a1.5 2 0 1 0 -3.0 0M12 11.5c-2.6 0-5 3-5 5.4 0 1.6 1.2 2.6 2.7 2.6 1 0 1.500-.5 2.300-.5s1.300.5 2.300.5c1.500 0 2.700-1 2.700-2.600 0-2.400-2.400-5.400-5-5.400z',
   book: 'M12 6c-2-1.500-5-2-8-2v14c3 0 6 .5 8 2 2-1.500 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14',
   leaf: 'M5 19C4 10 9 5 20 4c0 11-5 16-13 14M5 19l8-8',
-  eye: 'M2.500 12C5 7.500 8.300 5.500 12 5.500s7 2 9.500 6.500c-2.500 4.500-5.800 6.500-9.500 6.500S5 16.500 2.500 12z' + c0(12, 12, 3),
-  eyeoff: 'M4 4l16 16M9.500 6A9.500 9.500 0 0 1 12 5.500c3.700 0 7 2 9.500 6.500a16 16 0 0 1-2.700 3.600M6.300 7.500A14.500 14.500 0 0 0 2.500 12c2.500 4.500 5.800 6.500 9.500 6.500a9 9 0 0 0 4-.9M10 10a3 3 0 0 0 4 4',
-  check: 'M5 12.500l4.500 4.500L19 7.500', bell: 'M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4',
+  check: 'M5 12.500l4.500 4.500L19 7.500', trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M9 17h6v3H9z', help: c0(12, 12, 9) + 'M9.500 9.500a2.500 2.500 0 1 1 3.600 2.300c-.8.400-1.100.900-1.100 1.700M12 16.500h.01', bell: 'M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4',
 };
-/* Diese Symbole stehen zur Auswahl; eye, eyeoff, check und bell gehören nur zur Oberfläche. */
-const PICK = Object.keys(GLYPH).filter(k => !['eye', 'eyeoff', 'check', 'bell'].includes(k));
+/* Diese Symbole stehen zur Auswahl; check, trophy, help und bell gehören nur zur Oberfläche. */
+const PICK = Object.keys(GLYPH).filter(k => !['check', 'trophy', 'help', 'bell'].includes(k));
 const ICON_OF = Object.fromEntries([
   ['cat', ['home', 'basket', 'car', 'shield', 'ticket', 'bank', 'doc', 'tag']],
   ['sub-0', ['home', 'bolt', 'tv', 'wifi', 'sofa']], ['sub-1', ['basket', 'bottle', 'scissors', 'plus']], ['sub-2', ['doc', 'shield', 'fuel', 'train', 'wrench']],

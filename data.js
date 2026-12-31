@@ -78,8 +78,7 @@ async function syncLang() {
     const own = ['cat', 'sub', 'src', 'pay', 'evcat'].includes(i.t) && (/^(cat|sub|src|pay|evc)-[\d-]+$/.test(i.id) || i.pot || i.other || i.save), n = { ...i };
     if (own || i.demo && i.t === 'event') n.name = to(i.name);
     if (i.demo && i.note) n.note = to(i.note);
-    if (i.demo && i.tags) n.tags = i.tags.map(to);
-    if (n.name !== i.name || n.note !== i.note || String(n.tags) !== String(i.tags)) put.push(n);
+    if (n.name !== i.name || n.note !== i.note) put.push(n);
   }
   await DB.write({ put });
 }
@@ -113,6 +112,8 @@ function missingItems(items) {
   }
   /* Zahlungsarten: Karte und Bar stehen fest, alles andere liegt unter „Sonstige“ */
   of('pay').filter(i => i.misc === undefined).forEach(i => put.push({ ...i, misc: !['pay-0', 'pay-1'].includes(i.id) }));
+  /* Schlagwörter gibt es seit v27 nicht mehr; vorhandene wandern in die Notiz, damit nichts verloren geht. */
+  of('tx').filter(x => x.tags).forEach(({ tags, ...x }) => put.push({ ...x, note: [x.note, ...tags.filter(t => !(x.note || '').toLowerCase().includes(t.toLowerCase()))].filter(Boolean).join(', ') }));
   /* Nie benutzte Unterkategorien aus der Grundausstattung sind nur noch Vorschläge */
   put.push(...unusedSubs(items));
   of('fix').filter(f => !f.auto).forEach(f => put.push({ ...f, auto: true, from: f.from > thisMonth() ? f.from : thisMonth() }));
@@ -161,7 +162,7 @@ function demoItems() {
     if (rnd() < .4) add({ type: 'in', ref: 'src-1', amount: Math.round(rnd() * 60000) - 10000, pay: null, date: dayIn(m, 15) });
   }
   const mv = shiftMonth(now.slice(0, 7), -4);
-  [[id(0, 'Einrichtung'), 24900, 6, 'Möbel'], [id(7, 'Verschiedenes'), 8900, 9, 'Transporter'], [id(0, 'Einrichtung'), 11900, 14, 'Möbel']].forEach(([ref, amount, d, note]) => out.push({ id: 'demo-tx-' + n++, t: 'tx', type: 'out', ref, amount, date: dayIn(mv, d), note: T(note), pay: 'pay-0', need: 'need', tags: [T('Umzug')], demo: true }));
+  [[id(0, 'Einrichtung'), 24900, 6, 'Möbel'], [id(7, 'Verschiedenes'), 8900, 9, 'Transporter'], [id(0, 'Einrichtung'), 11900, 14, 'Möbel']].forEach(([ref, amount, d, note]) => out.push({ id: 'demo-tx-' + n++, t: 'tx', type: 'out', ref, amount, date: dayIn(mv, d), note: T(note), pay: 'pay-0', need: 'need', demo: true }));
   out.push({ id: 'pot', t: 'pot', start: 30000, demo: true });
   const rel = k => { const d = new Date(); d.setDate(d.getDate() + k); return isoDay(d); }, y = +now.slice(0, 4);
   const trip = (k, name, from, to, budget, closed, pays) => {
@@ -265,8 +266,6 @@ function goalRows(m) {
   });
   return rows;
 }
-/* Montag bis Sonntag der laufenden Woche */
-function thisWeek() { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); const a = isoDay(d); d.setDate(d.getDate() + 6); return [a, isoDay(d)]; }
 /* ---------- Verträge: Rhythmus, Kündigung, Rücklage ----------
    iv = Abstand in Monaten (fehlt = jeden Monat), anchor = ein Monat, in dem gezahlt wird,
    term = Vertragsende, notice = Kündigungsfrist, renew = Verlängerung in Monaten (0 = endet dann),
@@ -392,11 +391,6 @@ function upTo(p) {
 function habit(ref) {
   const x = DB.all('tx').filter(x => x.type === 'out' && x.ref === ref && !x.ev && x.amount > 0).sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0))[0];
   return { pay: x?.pay && !DB.get(x.pay)?.arch ? x.pay : null, need: x?.need || null };
-}
-/* Schlagwörter stehen als Text an der Buchung; Reihenfolge: zuletzt benutzt zuerst */
-function allTags() {
-  const last = {}; DB.all('tx').forEach(x => x.tags?.forEach(t => { if (!(last[t] > x.date)) last[t] = x.date; }));
-  return Object.keys(last).sort((a, b) => last[b].localeCompare(last[a]) || a.localeCompare(b, LANG));
 }
 /* Von Hand erfasste Ausgaben, die sich in den letzten 90 Tagen wiederholen, mit dem zuletzt gezahlten Betrag */
 function quick() {
