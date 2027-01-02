@@ -35,7 +35,7 @@ const limPill = (g, run) => `<span class="pill ${limState(g.ist, g.goal, run)}">
 function limHint() {
   const box = $('#flim'); if (!box) return;
   const f = form, m = ($('#fdate')?.value || '').slice(0, 7), lim = !f.ev && f.type === 'out' && f.cat && m.length === 7 ? limitOf(f.cat, m) : null;
-  if (lim == null) { box.innerHTML = ''; return; }
+  if (lim == null || f.fast) { box.innerHTML = ''; return; }
   const old = f.id && DB.get(f.id), was = old && old.t === 'tx' && old.date.startsWith(m) && DB.get(old.ref)?.cat === f.cat ? old.amount : 0;
   const used = (stats(m).cat[f.cat] || 0) - was, a = parseMoney($('#amt').value) || 0, left = lim - used - a, st = limState(used + a, lim, m >= thisMonth()), w = v => Math.min(100, Math.max(0, v / Math.max(1, lim) * 100));
   box.innerHTML = `<div class="limbox"><div class="between"><span class="sub">${a ? T('Limit nach dieser Buchung') : T('Dein Limit')}</span><span class="pill ${st}">${limText(left)}</span></div><div class="bar two"><i class="base" style="width:${w(used)}%"></i><i class="${st}" style="width:${Math.max(0, w(used + a) - w(used))}%"></i></div></div>`;
@@ -112,13 +112,6 @@ async function saveFix() {
   const l = await bookAuto(); render(); closeSheet(); toast(l.length ? autoText(l) : T('Gespeichert'));
 }
 
-/* ---------- Schnell eintragen ---------- */
-function quickRow() {
-  if (form.id || form.fix || form.plan || form.ev || form.type !== 'out' || form.cat || form.ref || ui.month !== thisMonth()) return '';
-  const l = quick(); if (!l.length) return '';
-  return `<span class="lab" style="margin-top:0">${T('Mit einem Tipp eintragen')}</span><div class="qks">${l.map(x => `<button class="qk" data-act="quick" data-v="${esc(x.id)}">${rowTile(x)}<span><span class="cut">${esc(x.note || refName(x))}</span><b class="num">${m2(x.amount)}</b></span></button>`).join('')}</div>`;
-}
-
 /* ---------- Übersicht ---------- */
 /* Zeilen der Karte „Im Blick“ */
 const LOOK = {
@@ -167,7 +160,6 @@ const planAct = {
   delfix: async () => { const u = await change({ del: [edit.id] }); closeSheet(); render(); undoToast(T('Wird nicht mehr eingetragen'), u); },
   keepfix: async v => { const f = DB.get(v), u = await change({ put: [{ ...f, kept: termOf(f).by }] }); render(); undoToast(T('Alles klar, der Vertrag läuft weiter'), u); },
   cancelfix: async v => { const f = DB.get(v), end = termOf(f).end, u = await change({ put: [{ ...f, term: end, renew: 0 }] }); render(); undoToast(T('Wird bis {0} gebucht, danach nicht mehr', dLong(end)), u); if (f.amount > 0) hamster({ img: 'jubel', title: T('Gut gekündigt!'), text: T('Das sind {0} mehr im Jahr für dich.', e0(perMonth(f) * 12)) }); },
-  quick: async v => { const { id, demo, date, at, ...x } = DB.get(v), u = await change({ put: [{ ...x, id: uid(), date: today(), at: Date.now() }] }); closeSheet(); render(); undoToast(T('{0} eingetragen: {1}', x.note || refName(x), e2(x.amount)), u); },
   again: () => { const { id, demo, at, fix, fixm, auto, ...x } = DB.get(form.id); ui.month = thisMonth(); openForm({ ...x, date: today(), plan: true }); render(); },
   homecfg: homeSheet, termopen: () => { grabFix(); edit.termOpen = true; drawFix(); },
 

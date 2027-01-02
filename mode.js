@@ -12,9 +12,12 @@ const STORE = { getItem: k => localStorage.getItem(PRE + k), setItem: (k, v) => 
 const FILL = TEST && sessionStorage.getItem('fill') === MODE; sessionStorage.removeItem('fill');
 /* Nach der Einführung beginnt das Haushaltsbuch leer, ohne die Einführung noch einmal zu zeigen. */
 const BEGIN = MODE !== 'tour' && sessionStorage.getItem('begin') === '1'; if (BEGIN) sessionStorage.removeItem('begin');
+/* Auswahl und Start-Animation kommen höchstens einmal am Tag. Beim nächsten Öffnen ist man sofort drin. */
+const DAY = new Date().toDateString();
 const Mode = {
+  real: () => localStorage.setItem('realday', DAY),
   /* Gefragt wird erst, wenn die App schon eingerichtet ist. */
-  ask: () => !PICKED && !!localStorage.getItem('lang') && localStorage.getItem('begun') !== '0' && localStorage.getItem('modeask') !== 'off',
+  ask: () => !PICKED && !!localStorage.getItem('lang') && localStorage.getItem('begun') !== '0' && localStorage.getItem('modeask') !== 'off' && localStorage.getItem('realday') !== DAY,
   setAsk: v => localStorage.setItem('modeask', v ? 'on' : 'off'),
   running: () => localStorage.getItem('neu:run') === '1',
   go(mode, fresh) {
@@ -25,6 +28,7 @@ const Mode = {
       if (mode === 'neu') localStorage.setItem('neu:run', '1');
       sessionStorage.setItem('fill', mode);
     }
+    if (mode !== 'real') localStorage.removeItem('realday');
     sessionStorage.setItem('mode', mode);
     /* Von null heißt wirklich von null: mit Start-Animation und Sprachauswahl */
     if (mode !== 'neu' || !fresh) sessionStorage.setItem('nointro', '1');

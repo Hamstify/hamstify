@@ -1,5 +1,5 @@
 'use strict';
-/* Start-Animation: läuft beim Öffnen einmal, ein Tipp überspringt sie.
+/* Start-Animation: läuft beim ersten Öffnen am Tag, ein Tipp überspringt sie.
    Der Hamster ist ein Video bis zu den Goldzähnen, den Schriftzug danach zeichnet wordmark.js gestochen scharf.
    Startet das Video nicht (z. B. im Stromsparmodus), erscheint sofort die App. */
 const Intro = {
@@ -34,4 +34,4 @@ const Intro = {
   },
 };
 const again = sessionStorage.getItem('nointro'); sessionStorage.removeItem('nointro');
-if (!again && Intro.on() && !matchMedia('(prefers-reduced-motion: reduce)').matches) Intro.play();
+if (!again && Intro.on() && STORE.getItem('introday') !== DAY && !matchMedia('(prefers-reduced-motion: reduce)').matches) { STORE.setItem('introday', DAY); Intro.play(); }

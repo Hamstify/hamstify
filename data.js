@@ -335,13 +335,6 @@ function habit(ref) {
   const x = DB.all('tx').filter(x => x.type === 'out' && x.ref === ref && !x.ev && x.amount > 0).sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0))[0];
   return x?.need || null;
 }
-/* Von Hand erfasste Ausgaben, die sich in den letzten 90 Tagen wiederholen, mit dem zuletzt gezahlten Betrag */
-function quick() {
-  const from = addDays(today(), -90), by = {};
-  DB.all('tx').filter(x => x.type === 'out' && !x.fix && !x.ev && x.amount > 0 && x.date >= from && x.date <= today() && !retired(DB.get(x.ref)))
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0)).forEach(x => { const o = by[x.ref + '|' + (x.note || '').toLowerCase()] ||= { n: 0 }; o.n++; o.x = x; });
-  return Object.values(by).filter(o => o.n > 1).sort((a, b) => b.n - a.n || b.x.date.localeCompare(a.x.date)).slice(0, 6).map(o => o.x);
-}
 /* "1.234,56", "-12,5" oder "12.50" → Cent; null bei ungültiger Eingabe. Welches Dezimalzeichen die Tastatur
    anbietet, bestimmt die Region des iPhones und nicht die Sprache der App, deshalb gelten Punkt und Komma. */
 function parseMoney(v) {

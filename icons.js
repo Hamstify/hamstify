@@ -44,10 +44,11 @@ const GLYPH = {
   paw: 'M4.1 11a1.5 2 0 1 0 3.0 0a1.5 2 0 1 0 -3.0 0M8.1 6.4a1.5 2.2 0 1 0 3.0 0a1.5 2.2 0 1 0 -3.0 0M12.9 6.4a1.5 2.2 0 1 0 3.0 0a1.5 2.2 0 1 0 -3.0 0M16.9 11a1.5 2 0 1 0 3.0 0a1.5 2 0 1 0 -3.0 0M12 11.5c-2.6 0-5 3-5 5.4 0 1.6 1.2 2.6 2.7 2.6 1 0 1.500-.5 2.300-.5s1.300.5 2.300.5c1.500 0 2.700-1 2.700-2.600 0-2.400-2.400-5.400-5-5.400z',
   book: 'M12 6c-2-1.500-5-2-8-2v14c3 0 6 .5 8 2 2-1.500 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14',
   leaf: 'M5 19C4 10 9 5 20 4c0 11-5 16-13 14M5 19l8-8',
+  pen: 'M5 19l1-4L16.500 4.500a1.800 1.800 0 0 1 2.600 0l.4.400a1.800 1.800 0 0 1 0 2.600L9 18zM14.500 6.500l3 3', erase: 'M9 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-6-6zM11.500 9.500l5 5M16.500 9.500l-5 5', back: 'M14.500 5.500L8 12l6.500 6.500', grid: 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z', add: 'M12 5v14M5 12h14',
   check: 'M5 12.500l4.500 4.500L19 7.500', trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M9 17h6v3H9z', help: c0(12, 12, 9) + 'M9.500 9.500a2.500 2.500 0 1 1 3.600 2.300c-.8.400-1.100.900-1.100 1.700M12 16.500h.01', bell: 'M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4',
 };
 /* Diese Symbole stehen zur Auswahl; check, trophy, help und bell gehören nur zur Oberfläche. */
-const PICK = Object.keys(GLYPH).filter(k => !['check', 'trophy', 'help', 'bell'].includes(k));
+const PICK = Object.keys(GLYPH).filter(k => !['check', 'trophy', 'help', 'bell', 'pen', 'erase', 'back', 'grid', 'add'].includes(k));
 const ICON_OF = Object.fromEntries([
   ['cat', ['home', 'basket', 'car', 'shield', 'ticket', 'bank', 'doc', 'tag']],
   ['sub-0', ['home', 'bolt', 'tv', 'wifi', 'sofa']], ['sub-1', ['basket', 'bottle', 'scissors', 'plus']], ['sub-2', ['doc', 'shield', 'fuel', 'train', 'wrench']],
@@ -56,11 +57,14 @@ const ICON_OF = Object.fromEntries([
   ['src', ['wallet', 'briefcase', 'star']], ['evc', ['bed', 'food', 'train', 'ticket', 'compass', 'bag', 'tag']],
 ].flatMap(([k, l]) => l.map((g, i) => [`${k}-${i}`, g])).concat([['cat-save', 'coins']]));
 const glyph = g => `<svg class="gl" viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPH[g] || GLYPH.tag}"/></svg>`;
+/* Selbst angelegte Unterkategorien bekommen ein Symbol, das zum Namen passt. */
+const NAMES = [[/kaffee|café|coffee|\btee\b|matcha/i, 'coffee'], [/baby|kind(er)?\b|windel/i, 'heart'], [/gaming|games?\b|konsole|spiele/i, 'play'], [/uni\b|schule|studium|buch|bücher|book|school/i, 'book'], [/haustier|hund|katze|\bpets?\b|\b(dog|cat)\b/i, 'paw'], [/technik|elektronik|computer|tech\b/i, 'phone'], [/snack|kiosk|bäcker|bakery|döner/i, 'food'], [/kosmetik|beauty|nägel/i, 'bottle'], [/garten|garden|pflanze/i, 'leaf'], [/musik|music|instrument/i, 'music']];
+const byName = n => NAMES.find(([r]) => r.test(n || ''))?.[1];
 /* Eigene Wahl, sonst das mitgelieferte Symbol, sonst das der Kategorie */
 function iconOf(i) {
   if (!i) return 'tag';
   const own = Object.hasOwn(GLYPH, i.icon || '') && i.icon;
-  return own || ICON_OF[i.id] || (i.pot ? 'suitcase' : i.t === 'sub' ? iconOf(DB.get(i.cat)) : i.t === 'src' ? 'wallet' : 'tag');
+  return own || ICON_OF[i.id] || (i.pot ? 'suitcase' : i.t === 'sub' && byName(i.name) ? byName(i.name) : i.t === 'sub' ? iconOf(DB.get(i.cat)) : i.t === 'src' ? 'wallet' : 'tag');
 }
 const tile = (g, color, cls = '') => `<span class="ic ${cls}" style="--k:${color}">${glyph(g)}</span>`;
 

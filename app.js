@@ -130,25 +130,31 @@ const potLine = s => s.pot ? `<div class="sub" style="margin-top:10px">${T(s.pot
 const overCards = () => openEvents().filter(e => e.to < today()).map(e => { const n = evPays(e.id).length; return `<section class="card note row"><span class="grow"><b>${T('„{0}“ ist vorbei', esc(e.name))}</b><div class="sub">${n ? T('Schließe es ab, damit {0} verrechnet werden.', e0(evSum(e.id))) : T('Trage die Ausgaben ein oder lösche es.')}</div></span><button class="btn small" data-act="event" data-v="${esc(e.id)}">${T('Ansehen')}</button></section>`; });
 /* Die ersten Schritte, bis Einnahme, feste Kosten und eine erste Ausgabe da sind */
 function setupCard() {
-  const tx = DB.all('tx'), fix = DB.all('fix'), steps = [
+  const tx = DB.all('tx'), fix = DB.all('fix'), hasFix = fix.some(f => typ(f) === 'out'), noFix = !hasFix && STORE.getItem('nofix') === '1', steps = [
     ['addin', T('Dein Einkommen eintragen'), [...fix, ...tx].filter(x => x.type === 'in'), T('Weiteres')],
     ['newfix', T('Miete, Handy und Abos anlegen'), fix.filter(f => typ(f) === 'out'), T('Weitere')],
-    ['add', T('Deine erste Ausgabe eintragen'), tx.filter(x => typ(x) === 'out' && !x.fix), T('Weitere')]];
+    ['add', T('Deine erste Ausgabe eintragen'), tx.filter(x => typ(x) === 'out' && !x.fix), T('Weitere')]].filter(x => !noFix || x[0] !== 'newfix');
   const all = steps.every(x => x[2].length);
   if (tx.length > 20 || all && STORE.getItem('setup') !== '1') return '';
   /* Sind alle drei erledigt, bleibt die Karte offen, bis sie jemand schließt: So lässt sich in Ruhe mehr ergänzen. */
   STORE.setItem('setup', '1');
   const names = l => { const n = [...new Set(l.map(refName))]; return esc(n.slice(0, 3).join(', ')) + (n.length > 3 ? ' +' + (n.length - 3) : ''); };
-  return `<section class="card setup"><div class="row">${pose('winkt')}<span class="grow"><h2>${all ? T('Alles startklar') : T('In drei Schritten startklar')}</h2><div class="sub">${all ? T('Du kannst noch mehr ergänzen oder die Karte schließen.') : T('Danach zeigt dir die App, was im Monat noch frei ist.')}</div></span></div>${steps.map(([a, l, d, more]) => `<button class="li${d.length ? ' ok' : ''}" data-act="${a}"><span class="tick" aria-hidden="true">${d.length ? '✓' : ''}</span><span class="grow">${l}${d.length ? `<div class="sub cut">${names(d)}</div>` : ''}</span>${d.length ? `<span class="plus">+ ${more}</span>` : '<span class="chev">›</span>'}</button>`).join('')}${all ? `<button class="btn" data-act="setupend">${T('Fertig')}</button>` : ''}</section>`;
+  return `<section class="card setup"><div class="row">${pose('winkt')}<span class="grow"><h2>${all ? T('Alles startklar') : noFix ? T('In zwei Schritten startklar') : T('In drei Schritten startklar')}</h2><div class="sub">${all ? T('Du kannst noch mehr ergänzen oder die Karte schließen.') : T('Danach zeigt dir die App, was im Monat noch frei ist.')}</div></span></div>${steps.map(([a, l, d, more]) => `<button class="li${d.length ? ' ok' : ''}" data-act="${a}"><span class="tick" aria-hidden="true">${d.length ? '✓' : ''}</span><span class="grow">${l}${d.length ? `<div class="sub cut">${names(d)}</div>` : ''}</span>${d.length ? `<span class="plus">+ ${more}</span>` : '<span class="chev">›</span>'}</button>`).join('')}${all ? `<button class="btn" data-act="setupend">${T('Fertig')}</button>` : ''}${hasFix ? '' : `<button class="quiet" data-act="nofix">${noFix ? T('Miete und Verträge einblenden') : T('Miete und Verträge ausblenden')}</button>`}</section>`;
 }
+/* Leere Urlaubskasse: ein einziger Hinweis. Nach „OK“ kommt er nie wieder. Ohne abgeschlossenes Event gibt es keinen, dann wird die Kasse nicht genutzt. */
+function potCard() {
+  const b = potBalance(); if (b > 0 || STORE.getItem('potwarn') === '1' || !DB.all('event').some(e => e.closed?.covered > 0)) return [];
+  return [`<section class="card note row"><span class="grow"><b>${b < 0 ? T('Deine Urlaubskasse ist im Minus') : T('Deine Urlaubskasse ist leer')}</b><div class="sub">${b < 0 ? T('Es fehlen {0}. In „Noch frei“ ist das nicht abgezogen.', e0(-b)) : T('Für das nächste Event brauchst du neue Einzahlungen.')}</div></span><button class="btn small" data-act="potok">${T('OK')}</button></section>`];
+}
+const BACKLATER = 3;
 /* Immer nur ein Hinweis, der wichtigste zuerst; der Rest wartet hinter einem Tipp. */
 function notices(needB) {
-  const l = [...toCancel(30).map(cancelCard), ...overCards(), ...(needB ? [`<section class="card note row"><span class="grow"><b>${T('Zeit für ein Backup')}</b><div class="sub">${T('Sichere deine Daten einmal im Monat.')}</div></span><button class="btn small" data-act="export">${T('Sichern')}</button></section>`] : [])];
+  const l = [...toCancel(30).map(cancelCard), ...potCard(), ...overCards(), ...(needB ? [`<section class="card note row"><span class="grow"><b>${T('Zeit für ein Backup')}</b><div class="sub">${T('Sichere deine Daten einmal im Monat.')}</div></span><span class="two"><button class="btn small" data-act="export">${T('Sichern')}</button><button class="quiet" data-act="backlater">${T('Später')}</button></span></section>`] : [])];
   return ui.allNotes || l.length < 2 ? l.join('') : `<div class="stack">${l[0]}</div><button class="link mid notes" data-act="allnotes">${T(l.length === 2 ? '1 weiterer Hinweis' : '{0} weitere Hinweise', l.length - 1)}</button>`;
 }
 function vHome() {
   const m = ui.month, hasDemo = [...DB.items.values()].some(i => i.demo), { off } = homeCfg(), now = m === thisMonth(), start = now && !hasDemo && MODE !== 'tour' ? setupCard() : '';
-  const needB = !hasDemo && DB.get('meta-backup')?.month !== thisMonth() && DB.all('tx').some(x => x.date < thisMonth());
+  const needB = !hasDemo && DB.get('meta-backup')?.month !== thisMonth() && DB.all('tx').some(x => x.date < thisMonth()) && !(STORE.getItem('backlater') > today());
   return monthBar() + (hasDemo ? `<section class="card note row"><span class="grow"><b>${T('Das sind Beispieldaten')}</b><div class="sub">${T('Alle Beträge sind erfunden.')}</div></span><button class="btn small" data-act="cleardemo">${T('Selbst starten')}</button></section>` : '')
     + dashCard(m) + start + (now && MODE !== 'tour' ? notices(needB) : '')
     + (off.includes('chart') ? '' : breakdown(m, true)) + lookCard(m, off)
@@ -306,9 +312,11 @@ function ask(title, text, yes, danger) {
   $('#ask').hidden = false; return new Promise(r => askDone = r);
 }
 let toastT;
+/* Ein Knopf: der ganze Hinweis reagiert. Mehrere Knöpfe [[Text, Funktion], …]: nur die Knöpfe. */
 function toast(msg, fn, label) {
-  const t = $('#toast'); t.textContent = msg; t.className = 'on' + (fn ? ' tap' : ''); t.onclick = fn || null; clearTimeout(toastT);
-  if (label) { const b = document.createElement('button'); b.textContent = label; t.append(b); }
+  const t = $('#toast'), many = Array.isArray(label); t.textContent = ''; const m = document.createElement('span'); m.textContent = msg; t.append(m);
+  t.className = 'on' + (fn || many ? ' tap' : '') + (many ? ' many' : ''); t.onclick = fn || null; clearTimeout(toastT);
+  (many ? label : label ? [[label]] : []).forEach(([l, f]) => { const b = document.createElement('button'); b.textContent = l; if (f) b.onclick = e => { e.stopPropagation(); f(); }; t.append(b); });
   if (!fn || label) toastT = setTimeout(() => t.className = '', label ? 6000 : 2600);
 }
 /* Schreibt und liefert eine Funktion, die den vorherigen Stand der betroffenen Einträge wiederherstellt. */
@@ -317,11 +325,13 @@ async function change({ put = [], del = [] }) {
   await DB.write({ put, del });
   return () => DB.write({ put: old, del: added });
 }
-const undoToast = (msg, undo) => toast(msg, async () => { $('#toast').onclick = null; try { await undo(); render(); toast(T('Rückgängig gemacht')); } catch (e) { console.error(e); toast(T('Das hat nicht geklappt.')); } }, T('Rückgängig'));
+const takeBack = undo => async () => { $('#toast').onclick = null; $('#toast').className = ''; try { await undo(); render(); toast(T('Rückgängig gemacht')); } catch (e) { console.error(e); toast(T('Das hat nicht geklappt.')); } };
+const undoToast = (msg, undo) => toast(msg, takeBack(undo), T('Rückgängig'));
 const err = m => { const e = $('#sheet .err'); if (e) { e.textContent = m; e.scrollIntoView({ block: 'nearest' }); } };
 
 /* ---------- Buchung erfassen ---------- */
 function openForm(x = {}, back) {
+  $('#toast').className = ''; $('#toast').onclick = null;
   const date = ui.month === thisMonth() ? today() : ui.month + '-01';
   form = { type: 'out', date, note: '', need: null, amount: null, ref: null, ...x };
   if (x.t !== 'evtx') form.type = x.type === 'save' ? 'save' : typ(form);
@@ -332,24 +342,33 @@ function openForm(x = {}, back) {
     if (form.ev) form.date = today();
   }
   form.what ||= ''; form.newSub = null; form.newKind = 'var'; form.rep = x.id ? 'once' : null; form.cat = form.ev ? null : form.type === 'save' ? saveCat().id : form.type === 'out' && form.ref ? DB.get(form.ref)?.cat : null;
-  sheet(x.id ? T('Buchung bearbeiten') : T('Neue Buchung'), `<div id="fquick"></div><div id="fev"></div><div id="ftype"></div><div id="fdir"></div><div class="amount">${SIGN}<input id="amt" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${T('Betrag in Euro')}" value="${inp(form.amount)}"><span>€${REQ}</span></div><p class="sub neghint" id="fhint" hidden></p><div class="err" role="alert" style="text-align:center"></div><div id="fpick"></div><div id="flim"></div><div id="frtop"></div>
-    <label class="lab" for="fdate">${T('Datum')}${REQ}</label><div class="days"><button class="chip" data-act="fday" data-v="0">${T('Heute')}</button><button class="chip" data-act="fday" data-v="-1">${T('Gestern')}</button><input class="field" type="date" id="fdate" value="${form.date}"></div>
-    <label class="lab" for="fnote">${T('Notiz')}</label><input class="field" id="fnote" maxlength="80" autocomplete="off" value="${esc(form.note)}">
-    <div id="fmbtn"></div><div id="fmore"><div id="frmore"><div id="frep"></div></div><div id="fopt"></div></div>${NOTE}<div class="stick"><button class="btn" data-act="savetx">${T('Speichern')}</button></div>${x.id && x.t === 'tx' ? `<button class="btn alt" data-act="again">${T('Nochmal eintragen')}</button>` : ''}${x.id ? `<button class="btn del" data-act="deltx">${T('Löschen')}</button>` : ''}`, back, 'savetx');
-  drawForm(); fitAmt(); markDay(); if (!x.id && !form.fix) $('#amt').focus();
+  form.fast = !x.id && !form.fix && !form.plan && form.type === 'out' && !form.ref; form.back = back;
+  paintForm();
 }
+/* Neue Ausgaben beginnen mit der schnellen Eingabe (fast.js), alles andere mit dem ausführlichen Formular. */
+function paintForm() {
+  const x = form; if (x.fast) return paintFast();
+  sheet(x.id ? T('Buchung bearbeiten') : T('Neue Buchung'), `<div id="fev"></div><div id="ftype"></div><div id="fdir"></div><div class="amount">${SIGN}<input id="amt" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${T('Betrag in Euro')}" value="${esc(x.raw ?? inp(x.amount))}"><span>€${REQ}</span></div><p class="sub neghint" id="fhint" hidden></p><div class="err" role="alert" style="text-align:center"></div><div id="fpick"></div><div id="flim"></div><div id="frtop"></div>
+    <label class="lab" for="fdate">${T('Datum')}${REQ}</label>${daysRow()}
+    <label class="lab" for="fnote">${T('Notiz')}</label><input class="field" id="fnote" maxlength="80" autocomplete="off" value="${esc(x.note)}">
+    <div id="fmbtn"></div><div id="fmore"><div id="frmore"><div id="frep"></div></div><div id="fopt"></div></div>${NOTE}<div class="stick"><button class="btn" data-act="savetx">${T('Speichern')}</button></div>${x.id && !x.ev ? `<button class="btn alt" data-act="again">${T('Nochmal eintragen')}</button>` : ''}${x.id ? `<button class="btn del" data-act="deltx">${T('Löschen')}</button>` : ''}`, x.back, 'savetx');
+  drawForm(); fitAmt(); markDay(); if (!x.id && !x.fix && !parseMoney($('#amt').value)) $('#amt').focus();
+}
+const daysRow = () => `<div class="days"><button class="chip" data-act="fday" data-v="0">${T('Heute')}</button><button class="chip" data-act="fday" data-v="-1">${T('Gestern')}</button><input class="field" type="date" id="fdate" aria-label="${T('Datum')}" value="${form.date}"></div>`;
+/* Übernimmt Betrag, Datum und Notiz, bevor das Formular seine Form wechselt. */
+function switchForm(o) { Object.assign(form, { raw: $('#amt').value, date: $('#fdate').value, note: $('#fnote').value }, o); paintForm(); }
 const fitAmt = () => { const a = $('#amt'); a.style.fontSize = a.value.length > 7 ? '32px' : ''; a.style.width = Math.min(9, Math.max(1, a.value.length) + .4) + 'ch'; markNeg(a); };
 const markNeg = a => { const n = /^\s*[-−]/.test(a.value); a.classList.toggle('neg', n); document.querySelectorAll('[data-act=fdir]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.v === 'out') === n)); if ($('#fwo')) $('#fwo').textContent = n ? T('Woher?') : T('Wohin?'); const h = $('#fhint'); if (h && form) { h.hidden = !n; h.textContent = form.type === 'save' ? T('Entnahme: Das Geld ist wieder frei und zählt nicht als Einnahme.') : form.type === 'out' ? T('Minusbetrag: verringert deine Ausgaben') : T('Minusbetrag: verringert deine Einnahmen'); } };
 const markDay = () => document.querySelectorAll('[data-act=fday]').forEach(b => b.setAttribute('aria-pressed', $('#fdate').value === addDays(today(), +b.dataset.v)));
 const TYPES = [['out', T('Ausgabe')], ['save', T('Sparen')], ['in', T('Einnahme')]];
 function drawForm() {
+  if (form.fast) return drawFast();
   const f = form, keep = i => !i.arch || i.id === f.ref || i.id === f.cat;
   const evs = openEvents();
   $('#fev').innerHTML = evs.length && !f.fix && f.type !== 'save' ? `<span class="lab" style="margin-top:0">${T('Gehört zu')}</span><div class="chips">${chip('fev', '', T('Haushaltsbuch'), !f.ev)}${evs.map(e => chip('fev', e.id, e.name, e.id === f.ev, 'var(--accent)', 'suitcase')).join('')}</div>` : '';
   $('#frep').innerHTML = f.ev || f.type !== 'in' && !f.ref ? '' : repHtml(f);
   $('#ftype').innerHTML = f.ev ? '' : seg('ftype', f.type, TYPES);
   $('#fdir').innerHTML = f.type === 'save' && !f.ev ? seg('fdir', '', [['in', T('Zurücklegen')], ['out', T('Entnehmen')]]) : ''; $('#sheet .amount .sign').hidden = f.type === 'save';
-  $('#fquick').innerHTML = quickRow();
   let h = '';
   if (f.ev) h = `<span class="lab">${T('Wofür?')}${REQ}</span><div class="chips">${DB.all('evcat').filter(keep).sort(byOrder).map(c => chip('fref', c.id, c.name, c.id === f.ref, colOf(c), iconOf(c))).join('')}</div>`;
   else if (f.type === 'in') h = `<span class="lab">${T('Was für eine Einnahme?')}${REQ}</span><div class="chips">${DB.all('src').filter(keep).sort(byOrder).map(s => chip('fref', s.id, s.name, s.id === f.ref, 'var(--accent)', iconOf(s))).join('')}</div>${DB.get(f.ref)?.other ? `<label class="lab" for="fwhat">${T('Was genau?')}${REQ}</label><input class="field" id="fwhat" maxlength="40" autocomplete="off" placeholder="${T('z. B. eBay-Verkauf')}" value="${esc(f.what)}">` : ''}`;
@@ -408,7 +427,7 @@ async function saveTx() {
   if (!/^\d{4}-\d\d-\d\d$/.test(date)) return err(T('Bitte wähle ein Datum.'));
   if (f.ev) {
     const { demo, ...e } = DB.get(f.ev), x = { id: f.id || uid(), t: 'evtx', ev: f.ev, ref: f.ref, amount: a, date, note: $('#fnote').value.trim(), ...oldPay(f), at: f.at || Date.now() };
-    await DB.write({ put: [x, e] }); closeSheet(); render(); return toast(T('Bei „{0}“ gespeichert', e.name));
+    const u = await change({ put: [x, e] }); closeSheet(); render(); return f.id ? toast(T('Bei „{0}“ gespeichert', e.name)) : savedToast(x, u, e.name);
   }
   if (date.slice(0, 7) > shiftMonth(thisMonth(), 1)) return err(T('Das Datum liegt zu weit in der Zukunft.'));
   if (own) f.ref = own.id;
@@ -419,7 +438,9 @@ async function saveTx() {
   put.push(x);
   const rep = repOf(f), mon = !f.fix && rep !== 'once', iv = +rep || 1;
   if (mon) { const t = { id: uid(), t: 'fix', type: x.type, ref: x.ref, amount: x.amount, day: +date.slice(8), ...(out ? { need: x.need } : {}), ...(x.note ? { note: x.note } : {}), from: date.slice(0, 7), auto: true, ...(iv > 1 ? { iv, anchor: date.slice(0, 7) } : {}), ...(x.what ? { what: x.what } : {}) }; x.fix = t.id; x.fixm = t.from; put.push(t); }
-  await DB.write({ put }); await bookAuto(); closeSheet(); render(); toast(mon ? T('Gespeichert, kommt jetzt {0}', RHY[iv]) : date.startsWith(ui.month) ? T('Gespeichert') : T('Gespeichert im {0}', mName(date.slice(0, 7))));
+  const u = await change({ put }); await bookAuto(); closeSheet(); render();
+  if (!f.id && !mon && f.type === 'out') return savedToast(x, u, date.startsWith(ui.month) ? '' : mName(date.slice(0, 7)));
+  toast(mon ? T('Gespeichert, kommt jetzt {0}', RHY[iv]) : date.startsWith(ui.month) ? T('Gespeichert') : T('Gespeichert im {0}', mName(date.slice(0, 7))));
 }
 
 /* ---------- Verwalten ---------- */
@@ -555,13 +576,13 @@ async function importData(file) {
   await DB.write({ clear: true, put: [...j.items.filter(i => !ids.has(i.id)), ...add, { id: 'meta-start', t: 'meta' }] });
   await syncLang(); await bookAuto(); Object.assign(ui, { tab: 'home', drill: null, cmp: null, cmpCat: null }); render(true); toast(T('Backup wiederhergestellt')); await celebrate();
 }
-const begin = async extra => { const refs = new Set(extra.map(i => i.ref)), base = defaultItems().map(({ sug, ...i }) => sug && !refs.has(i.id) ? { ...i, sug } : i), add = missingItems([...base, ...extra]), ids = new Set(add.map(i => i.id)); await DB.write({ put: [...base.filter(i => !ids.has(i.id)), ...add, { id: 'meta-start', t: 'meta' }, { id: 'meta-lang', t: 'meta', lang: LANG }, ...extra] }); STORE.setItem('begun', '1'); navigator.storage?.persist?.(); render(true); };
+const begin = async extra => { ['nofix', 'potwarn', 'backlater'].forEach(k => STORE.removeItem(k)); const refs = new Set(extra.map(i => i.ref)), base = defaultItems().map(({ sug, ...i }) => sug && !refs.has(i.id) ? { ...i, sug } : i), add = missingItems([...base, ...extra]), ids = new Set(add.map(i => i.id)); await DB.write({ put: [...base.filter(i => !ids.has(i.id)), ...add, { id: 'meta-start', t: 'meta' }, { id: 'meta-lang', t: 'meta', lang: LANG }, ...extra] }); STORE.setItem('begun', '1'); navigator.storage?.persist?.(); render(true); };
 
 /* ---------- Aktionen ---------- */
 const act = {
-  ...planAct, ...goalAct,
+  ...planAct, ...goalAct, ...fastAct,
   langs: langSheet, setlang: v => { if (v === LANG && CHOSEN) return closeSheet(); if (MODE === 'demo') sessionStorage.setItem('fill', 'demo'); sessionStorage.setItem('mode', MODE); STORE.setItem('lang', v); sessionStorage.setItem('nointro', '1'); location.reload(); },
-  mode: v => Mode.go(v, true), modeon: v => Mode.go(v), modesheet: modeSheet, modereal: () => { sessionStorage.setItem('mode', 'real'); asking = false; $('#main').innerHTML = ''; boot(); },
+  mode: v => Mode.go(v, true), modeon: v => Mode.go(v), modesheet: modeSheet, modereal: () => { Mode.real(); sessionStorage.setItem('mode', 'real'); asking = false; $('#main').innerHTML = ''; boot(); },
   modeend: () => Mode.go('real'),
   start: () => begin([]), ...tourAct,
   tab: v => { if (['trips', 'fix', 'save'].includes(v) && ['home', 'set', 'rep'].includes(ui.tab)) ui.from = ui.tab; if (v === 'save') openSave(); ui.tab = v; ui.tg = null; ui.drill = null; ui.allNotes = ui.catAll = false; render(true); },
@@ -574,23 +595,29 @@ const act = {
   filt: v => { ui.filt = v; render(); },
   cmpmode: v => { ui.cmpMode = v; ui.cmp = null; render(); }, cmpcat: v => { ui.cmpCat = v || null; render(); },
   sublist: listSheet,
-  addin: () => openForm({ type: 'in' }), setupend: () => { STORE.setItem('setup', '0'); render(); }, catall: () => { ui.catAll = true; render(); }, allnotes: () => { ui.allNotes = true; render(); }, lists: () => { ui.lists = !ui.lists; render(); },
+  addin: () => openForm({ type: 'in' }), nofix: () => { STORE.setItem('nofix', STORE.getItem('nofix') === '1' ? '0' : '1'); render(); }, potok: () => { STORE.setItem('potwarn', '1'); render(); },
+  backlater: () => { STORE.setItem('backlater', addDays(today(), BACKLATER)); render(); toast(T('Der Hinweis kommt in {0} Tagen wieder.', BACKLATER)); },
+  setupend: () => { STORE.setItem('setup', '0'); render(); }, catall: () => { ui.catAll = true; render(); }, allnotes: () => { ui.allNotes = true; render(); }, lists: () => { ui.lists = !ui.lists; render(); },
   want: () => { ui.tab = 'tx'; ui.filt = 'want'; ui.q = ''; render(true); }, feats: featSheet, featall: featAll, hmclose: hamsterBye,
   fall: () => { form.allCat = true; drawForm(); },
   fmore: () => { ui.more = !ui.more; STORE.setItem('more', ui.more ? 'on' : 'off'); drawForm(); }, fday: v => { $('#fdate').value = addDays(today(), +v); markDay(); limHint(); }, frepmore: () => { form.repMore = true; drawForm(); },
   add: () => openForm(), edit: v => { const x = DB.get(v); if (x.t === 'evtx' && DB.get(x.ev).closed) return toast(T('Öffne das Event zuerst wieder, um etwas zu ändern.')); openForm(x); }, close: closeSheet, yes: () => endAsk(true), no: () => endAsk(false),
   fev: v => { if ((v || null) !== form.ev) { form.ev = v || null; form.type = 'out'; form.ref = form.cat = null; drawForm(); } },
-  ftype: v => { if (v !== form.type) { form.type = v; form.ref = form.newSub = null; form.cat = v === 'save' ? saveCat().id : null; drawForm(); } },
+  ftype: v => {
+    if (v === form.type) return; form.type = v; form.ref = form.newSub = null; form.cat = v === 'save' ? saveCat().id : null;
+    if (!form.id && !form.plan && form.fast !== (v === 'out')) switchForm({ fast: v === 'out' }); else drawForm();
+  },
   frep: v => { form.rep = v; drawForm(); },
   fdir: v => { if ((v === 'out') !== /^\s*[-−]/.test($('#amt').value)) act.sign(); },
   fcat: v => { form.cat = v || null; form.ref = null; form.newSub = null; drawForm(); },
-  fref: v => {
+  fref: async v => {
     form.ref = v;
     if (form.type !== 'in' && !form.ev) {
       form.cat = DB.get(v).cat;
       form.newSub = null;
       if (!form.id && !form.setNeed) form.need = habit(v);
     }
+    if (form.fast) return pickFast();
     drawForm();
   },
   fneed: v => { form.setNeed = true; form.need = form.need === v ? null : v; drawForm(); },
@@ -598,7 +625,7 @@ const act = {
   fnewok: async () => { const s = ownSub(form); if (!s) return err(T('Bitte gib der Unterkategorie einen Namen.')); await DB.write({ put: [s] }); form.ref = s.id; form.newSub = null; drawForm(); },
   adopt: async v => { await DB.write({ put: [{ ...DB.get(v), sug: false }] }); openCat(DB.get(v).cat); },
   /* Die Zifferntastatur des iPhones hat kein Minus, deshalb gibt es dafür eine Taste. */
-  sign: () => { const a = $('#amt') || $('#famt'); a.value = /^\s*[-−]/.test(a.value) ? a.value.replace(/^\s*[-−]\s*/, '') : '-' + a.value.trim(); a.id === 'amt' ? (fitAmt(), limHint()) : markNeg(a); a.focus(); },
+  sign: () => { const a = $('#amt') || $('#famt'); a.value = /^\s*[-−]/.test(a.value) ? a.value.replace(/^\s*[-−]\s*/, '') : '-' + a.value.trim(); a.id === 'amt' ? (fitAmt(), limHint(), form.fast && drawRow()) : markNeg(a); if (!a.readOnly) a.focus(); },
   savetx: saveTx,
   deltx: async () => { const x = DB.get(form.id); const f = DB.get(x.fix), u = await change({ del: [x.id], put: f?.auto ? [{ id: `skip-${x.fixm || x.date.slice(0, 7)}-${f.id}`, t: 'skip', ...(x.demo ? { demo: true } : {}) }] : [] }); closeSheet(); render(); undoToast(T('{0} gelöscht', refName(x)), u); },
   chart: v => { ui.chart = v; STORE.setItem('chart', v); render(); },
@@ -659,6 +686,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && $('.burst')) return burstBye();
+  if (form?.fast && fastKey(e)) return;
   if (e.key === 'Escape') return $('#ask').hidden ? $('#sheet').hidden || closeSheet() : endAsk(false);
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('svg [data-act]')) { e.preventDefault(); run(e.target); }
 });
